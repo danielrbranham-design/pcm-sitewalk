@@ -149,6 +149,23 @@ async function upload(route) {
   await tap(".jf-paste summary"); await p.fill("#jfLink", "https://example.com/not-a-folder"); await p.waitForTimeout(300); await tap("#jfLinkGo"); await p.waitForTimeout(800);
   ok((await p.textContent("#jfBody")).includes("Couldn't use that link"), "a bad link gets a clear message");
   await tap(".sheet > .btn[data-close]");
+  console.log("Test without OneDrive (waiting on IT)");
+  const t2 = await p.evaluate(async () => {
+    const img = await (await fetch("data/m102/plan-md.jpg")).blob(), th = await (await fetch("data/m102/thumb.jpg")).blob();
+    const pr = await Store.saveProject({ id: Store.uid(), name: "Office test", short: "Office test", address: "", job: "999", gc: "" });
+    const s = await Store.saveSheet({ id: Store.uid(), projectId: pr.id, number: "A-1", name: "Office", prefix: "OF", w: 2400, h: 1600, mdW: 2400, planBlob: img, planMdBlob: img, thumbBlob: th, points: [{ id: "q0", label: "OF-01", x: 600, y: 700 }], heading: { mode: "travel", offset: 0 } });
+    return { pid: pr.id, sid: s.id };
+  });
+  await p.goto(`${base}#/p/${t2.pid}/s/${t2.sid}`); await p.waitForTimeout(600); await tap("#moreBtn"); await p.waitForTimeout(450); await tap('[data-a="start"]');
+  await p.waitForSelector("#jfSkip"); await p.waitForTimeout(300); await tap("#jfSkip");
+  await p.waitForSelector(".mode-opt"); ok(true, "“Skip for now — test without OneDrive” → goes straight to the walk-mode chooser");
+  await tap('[data-m="photo"]'); await p.waitForSelector(".job-strip"); ok(true, "photo walk starts with no job folder");
+  const w2 = await p.evaluate(async (sid) => { const t = Date.now(); const w = await Store.saveWalk({ id: Store.uid(), sheetId: sid, date: "2026-11-30", startedAt: t, endedAt: t, status: "done", mode: "photo", taps: [], log: [], cursor: 0 }); const ph = await (await fetch("data/m102/thumb.jpg")).blob(); await Store.replaceShots(w.id, [{ id: Store.uid(), pointId: "q0", kind: "photo", blob: ph, previewBlob: ph, takenAt: t }]); return w.id; }, t2.sid);
+  await p.goto(`${base}#/p/${t2.pid}/s/${t2.sid}?w=${w2}&backup=1`); await p.waitForSelector("#bkGo"); await p.waitForTimeout(400);
+  ok(!(await p.$("#bkUp")) && !(await p.$("#bkFolder")) && (await p.textContent("#bkGo")).includes("Save walk file"), "backup for a test project = Save walk file (no OneDrive step)");
+  await tap(".sheet [data-close]");
+  await p.goto(`${base}#/p/${t2.pid}`); await p.waitForTimeout(500);
+  ok((await p.textContent(".jf-card")).includes("Testing without OneDrive") && !!(await p.$("#jfPick")), "project page: “Testing without OneDrive” with Pick the job folder to switch later");
   console.log("About screen");
   await p.goto(`${base}#/about`); await p.waitForSelector("#msTest");
   ok((await p.textContent("#app")).includes("Signed in to Microsoft as afield@pcm.example"), "About shows the Microsoft account");

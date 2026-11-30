@@ -491,9 +491,9 @@
     const { sheet } = ctx;
     if (!sheet.points.length) return toast("Add capture points first");
     const proj = await Store.project(ctx.project.id);
-    if (!proj.sample && !proj.oneDrive && MS.available() && MS.configured()) {
+    if (!proj.sample && !proj.oneDrive && !proj.skipFolder && MS.available() && MS.configured()) {
       toast("First pick this job's folder — that's where the walk will be saved.", 4000);
-      return jobFolderDialog(proj, { required: true, onDone: () => { ctx.project = proj; route(); } });
+      return jobFolderDialog(proj, { required: true, onDone: () => { ctx.project = proj; route(); }, onSkip: () => startWalk(ctx) });
     }
     const s = sheetModal(`<h2>How are you shooting?</h2>
       <button class="mode-opt" data-m="360">${I.camera}<span><b>360 camera (Insta360 X4)</b><small>Tap “I'm at” on the phone, press the camera shutter. Import the photos after the walk — they're placed by time.</small></span></button>
@@ -894,6 +894,7 @@
     const jf = p.oneDrive && p.oneDrive.jobFolder;
     if (!MS.available()) return jf ? `<div class="section-title">Job folder</div><div class="card jf-card"><b>${esc(jf.name)}</b><small>${esc(jf.path || "")}</small><p class="card-meta">Walks save to its “SiteWalk 360” folder (set in the installed app).</p></div>` : "";
     if (!MS.configured()) return `<div class="section-title">Job folder</div><div class="card jf-card"><p class="card-meta">Microsoft sign-in isn't set up yet (About → Microsoft OneDrive), so walks can't go to the job file automatically.</p></div>`;
+    if (!jf && p.skipFolder) return `<div class="section-title">Job folder</div><div class="card jf-card"><b>${I.folder} Testing without OneDrive</b><p class="card-meta">Walks stay on this phone. Back them up with <b>Save to Files</b>. When Microsoft sign-in works, pick the job folder to switch to OneDrive.</p><button class="btn primary" id="jfPick">${I.folder} Pick the job folder</button></div>`;
     if (!jf) return `<div class="section-title">Job folder</div><div class="card jf-card missing"><b>${I.folder} Job folder required</b><p>Pick this job's folder in OneDrive/Teams. Walks can't be started or saved until it's set.</p><button class="btn primary" id="jfPick">${I.folder} Pick the job folder</button></div>`;
     return `<div class="section-title">Job folder</div><div class="card jf-card ok"><div class="jf-row">${I.folder}<div class="grow"><b>${esc(jf.name)}</b><small>${esc(jf.path || "")}</small></div><span class="jf-badge ${p.oneDrive.checked ? "good" : "warn"}">${p.oneDrive.checked ? "✓ Matches job" : "⚠ Confirmed by hand"}</span></div>
       <p class="card-meta">Walks save to <b>${esc(jf.name)} › SiteWalk 360</b>.</p>
@@ -937,7 +938,15 @@
         <p class="card-meta">In OneDrive or Teams, open the job folder → ⋯ → <b>Copy link</b>, then paste it here.</p>
         <label class="field"><span>Folder link</span><input type="text" id="jfLink" placeholder="https://…sharepoint.com/…" autocomplete="off"></label>
         <button class="btn" id="jfLinkGo">Use this link</button></details>
+      ${!p.unsaved && !p.oneDrive ? `<button class="btn" style="width:100%;margin-top:10px" id="jfSkip">Skip for now — test without OneDrive</button>` : ""}
       <button class="btn" style="width:100%;margin-top:10px" data-close>${opts.required ? "Do this later (walks stay blocked)" : "Cancel"}</button>`, "Job folder");
+    const sk = m.querySelector("#jfSkip");
+    if (sk) sk.onclick = async () => {
+      await Store.saveProject({ ...(await Store.project(p.id)), skipFolder: true });
+      m.remove();
+      toast("OK — walks stay on this phone. Back up with Save to Files.", 4000);
+      setTimeout(() => (opts.onSkip || opts.onDone || route)(), 50);
+    };
     const finish = (pid, html) => {
       body.innerHTML = html + `<button class="btn primary big-btn" data-close>Done</button>`;
       const pz = m.querySelector(".jf-paste"); if (pz) pz.remove();
@@ -1397,9 +1406,10 @@
     opts = opts || {};
     const sz = await walkSizes(ctx, w);
     const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const direct = MS.available() && MS.configured();   // straight to OneDrive via Microsoft sign-in
-    const user = direct ? await MS.user().catch(() => null) : null;
     const project = await Store.project(ctx.project.id) || ctx.project;
+    // straight to OneDrive via Microsoft sign-in (unless this project is a no-OneDrive test)
+    const direct = MS.available() && MS.configured() && !(project.skipFolder && !project.oneDrive);
+    const user = direct ? await MS.user().catch(() => null) : null;
     const needFolder = direct && !project.sample && !(project.oneDrive && project.oneDrive.driveId);
     const destName = project.oneDrive && project.oneDrive.name ? project.oneDrive.name : needFolder ? "No job folder picked yet" : `My OneDrive › SiteWalk 360 › ${project.short || project.name}`;
     const s = sheetModal(`<h2>${opts.afterWalk ? "Last step: back up this walk" : "Back up this walk"}</h2>
@@ -1415,7 +1425,7 @@
           <button class="btn" id="bkGo">${I.share} Save to Files instead</button>` : direct ? `<button class="btn primary big-btn" id="bkUp">${I.upload} ${user ? "Upload to OneDrive" : "Sign in & upload to OneDrive"}</button>
           <button class="btn" id="bkGo">${I.share} Save to Files instead</button>` : `<button class="btn primary big-btn" id="bkGo">${I.share} Save walk file</button>`}
         <button class="btn" data-close>${opts.afterWalk ? "Later (not backed up yet)" : "Cancel"}</button></div>
-      ${!direct && MS.available() ? `<p class="card-meta" style="margin-top:8px">Tip: uploads can go straight to OneDrive once Microsoft sign-in is set up (About → Microsoft OneDrive).</p>` : ""}`, "Back up walk");
+      ${!direct && MS.available() ? `<p class="card-meta" style="margin-top:8px">${project.skipFolder ? "Testing without OneDrive. Once Microsoft sign-in works, pick this job's folder on the project page to upload straight to OneDrive." : "Tip: uploads can go straight to OneDrive once Microsoft sign-in is set up (About → Microsoft OneDrive)."}</p>` : ""}`, "Back up walk");
     const bar = s.querySelector("#bkBar"), msg = s.querySelector("#bkMsg");
     const inc = () => !!(s.querySelector("#incOrig") && s.querySelector("#incOrig").checked);
     const busy = (on, label) => { s.querySelectorAll("#bkUp,#bkGo").forEach((b) => (b.disabled = on)); if (label) msg.textContent = label; };
