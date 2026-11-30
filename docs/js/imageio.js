@@ -1,0 +1,131 @@
+/* On-device image handling: 360 photo import (EXIF time, 2:1 check, safe downscale of 72 MP X4
+   photos) and drawing import (image or multi-page PDF). */
+(function () {
+  const canvasBlob = (c, type, q) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't encode image (out of memory?)"))), type, q));
+
+  // Decode `file` straight to w×h. createImageBitmap with resize options lets the browser decode at
+  // reduced size (avoids holding a 72 MP bitmap). If the browser ignores the options we fall back to
+  // drawing the full image onto a canvas of the target size.
+  async function decodeTo(file, w, h) {
+    if (typeof createImageBitmap === "function") {
+      try {
+        const b = await createImageBitmap(file, { resizeWidth: w, resizeHeight: h, resizeQuality: "high" });
+        if (b.width === w && b.height === h) return b;
+        const c = draw(b, w, h); b.close && b.close(); return c;
+      } catch (e) { /* fall through */ }
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = url;
+      await img.decode();
+      return draw(img, w, h);
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function draw(src, w, h) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const g = c.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    g.drawImage(src, 0, 0, w, h);
+    return c;
+  }
+  async function naturalSize(file) {
+    const url = URL.createObjectURL(file);
+    try { const img = new Image(); img.src = url; await img.decode(); return { width: img.naturalWidth, height: img.naturalHeight }; }
+    finally { URL.revokeObjectURL(url); }
+  }
+
+  /** Read time + size only (fast; no decode unless the JPEG header is unusual). */
+  async function inspectPhoto(file) {
+    const ex = await Exif.fromFile(file);
+    let { width, height } = ex;
+    if (!width || !height) ({ width, height } = await naturalSize(file));
+    const ratio = width / height;
+    const is360 = Math.abs(ratio - 2) < 0.04;
+    return { file, name: file.name, takenAt: ex.takenAt, width, height, is360 };
+  }
+
+  /** Full-quality (≤4096×2048) + 1024×512 preview JPEGs. */
+  async function processPhoto(info) {
+    const W = Math.min(4096, info.width), H = Math.round(W / 2);
+    const full = await decodeTo(info.file, W, H);
+    const fullCanvas = full instanceof HTMLCanvasElement ? full : draw(full, W, H);
+    if (!(full instanceof HTMLCanvasElement) && full.close) full.close();
+    const blob = await canvasBlob(fullCanvas, "image/jpeg", 0.86);
+    const prev = draw(fullCanvas, 1024, 512);
+    const previewBlob = await canvasBlob(prev, "image/jpeg", 0.74);
+    fullCanvas.width = fullCanvas.height = 0; prev.width = prev.height = 0; // free memory early on iOS
+    return { blob, previewBlob };
+  }
+
+  /** Regular (non-360) phone photo: upright, ≤2560 px long side + ≤640 px preview. */
+  async function processRegular(file) {
+    const ex = await Exif.fromFile(file).catch(() => ({}));
+    let src;
+    try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch (e) {
+      const url = URL.createObjectURL(file);
+      try { const img = new Image(); img.src = url; await img.decode(); src = img; } finally { URL.revokeObjectURL(url); }
+    }
+    const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight;
+    if (!w0 || !h0) throw new Error("Couldn't read that photo");
+    const k = Math.min(1, 2560 / Math.max(w0, h0)), W = Math.round(w0 * k), H = Math.round(h0 * k);
+    const c = draw(src, W, H);
+    if (src.close) src.close();
+    const blob = await canvasBlob(c, "image/jpeg", 0.85);
+    const kp = Math.min(1, 640 / Math.max(W, H)), pc = draw(c, Math.round(W * kp), Math.round(H * kp));
+    const previewBlob = await canvasBlob(pc, "image/jpeg", 0.75);
+    c.width = c.height = 0; pc.width = pc.height = 0;
+    return { blob, previewBlob, w: W, h: H, takenAt: ex.takenAt != null ? ex.takenAt : (file.lastModified || Date.now()) };
+  }
+  function loadScript(src) {
+    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load the PDF reader")); document.head.appendChild(s); });
+  }
+  async function planVariants(src, w0, h0) {
+    const k = Math.min(1, 4800 / w0, Math.sqrt(15e6 / (w0 * h0)));
+    const W = Math.round(w0 * k), H = Math.round(h0 * k);
+    const big = draw(src, W, H);
+    const g = big.getContext("2d");
+    g.globalCompositeOperation = "destination-over"; g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+    const planBlob = await canvasBlob(big, "image/jpeg", 0.9);
+    const mdW = Math.min(2400, W), md = draw(big, mdW, Math.round(H * mdW / W));
+    const planMdBlob = await canvasBlob(md, "image/jpeg", 0.85);
+    const tW = 720, th = draw(big, tW, Math.round(H * tW / W));
+    const thumbBlob = await canvasBlob(th, "image/jpeg", 0.8);
+    big.width = big.height = 0;
+    return { planBlob, planMdBlob, thumbBlob, w: W, h: H, mdW };
+  }
+  /** Drawing file → list of pages [{planBlob, planMdBlob, thumbBlob, w, h, page}] */
+  async function importDrawing(file, onProgress) {
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    if (!isPdf) {
+      const { width, height } = await naturalSize(file);
+      const k = Math.min(1, 4800 / width, Math.sqrt(15e6 / (width * height)));
+      const src = await decodeTo(file, Math.round(width * k), Math.round(height * k));
+      return [{ ...(await planVariants(src, src.width, src.height)), page: 1 }];
+    }
+    if (!window.pdfjsLib) await loadScript("vendor/pdfjs/pdf.min.js");
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "vendor/pdfjs/pdf.worker.min.js";
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const pages = [];
+    const n = Math.min(pdf.numPages, 40);
+    for (let i = 1; i <= n; i++) {
+      onProgress && onProgress(i, n);
+      const page = await pdf.getPage(i);
+      const v1 = page.getViewport({ scale: 1 });
+      const scale = Math.min(4800 / v1.width, Math.sqrt(15e6 / (v1.width * v1.height)));
+      const vp = page.getViewport({ scale });
+      const c = document.createElement("canvas");
+      c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      pages.push({ ...(await planVariants(c, c.width, c.height)), page: i });
+      c.width = c.height = 0;
+      page.cleanup();
+    }
+    return pages;
+  }
+  window.ImageIO = { inspectPhoto, processPhoto, processRegular, importDrawing };
+})();

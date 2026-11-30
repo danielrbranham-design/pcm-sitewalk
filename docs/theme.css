@@ -1,0 +1,46 @@
+/* =====================================================================
+   THEME — the one file to edit for branding.
+   Colors, fonts and logo paths for PCM SiteWalk 360.
+   (Product name / company name text lives in config.js.)
+   ===================================================================== */
+:root {
+  /* Brand (navy + tan sampled from the supplied Paulson-Cheek logo) */
+  --brand-navy: #0e4b8d;
+  --brand-navy-dark: #0a3566;
+  --brand-tan: #bb956d;
+
+  /* Field accent: safety orange for pins, active states, calls to action */
+  --accent: #f26b1d;
+  --accent-dark: #c9530f;
+  --accent-ink: #ffffff;        /* text on accent */
+
+  /* Compare-mode date colors (A = earlier, B = later) */
+  --date-a: #0e4b8d;
+  --date-b: #f26b1d;
+
+  /* Neutrals — high contrast, readable outdoors */
+  --bg: #f2f3f5;
+  --surface: #ffffff;
+  --surface-2: #e8eaee;
+  --text: #13171c;
+  --text-muted: #56606b;
+  --border: #d5d9df;
+  --danger: #c62828;
+  --ok: #2e7d32;
+
+  /* Header */
+  --header-bg: #ffffff;
+  --header-text: var(--brand-navy);
+
+  /* Fonts (system stacks — nothing to download, works offline) */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --radius: 14px;
+  --radius-sm: 10px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 4px 14px rgba(16, 24, 40, .08);
+}
+
+/* Logo files (paths relative to this file). Swap the PNGs or point these at new files. */
+.brand-mark { background-image: url("brand/pcm-mark-256.png"); }   /* monogram in the header */
+.about-logo { background-image: url("brand/pcm-logo.png"); }       /* full lockup on About */

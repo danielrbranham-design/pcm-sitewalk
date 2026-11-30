@@ -1,0 +1,1056 @@
+{
+ "format": "pcm-sitewalk-sample",
+ "version": 2,
+ "projects": [
+  {
+   "id": "cedar",
+   "name": "Cedar Hollow Medical Office Building",
+   "short": "Cedar Hollow MOB",
+   "address": "1200 Sample Parkway, Anytown, USA",
+   "job": "26-114",
+   "gc": "Sample GC, Inc."
+  },
+  {
+   "id": "northgate",
+   "name": "Northgate Elementary - Gymnasium Addition",
+   "short": "Northgate Elem. Gym",
+   "address": "450 Placeholder Avenue, Anytown, USA",
+   "job": "26-131",
+   "gc": "Example Builders LLC"
+  }
+ ],
+ "sheets": [
+  {
+   "id": "m101",
+   "projectId": "cedar",
+   "number": "M-101",
+   "name": "Level 1 HVAC Plan",
+   "prefix": "L1",
+   "w": 4800,
+   "h": 3200,
+   "plan": "data/m101/plan.png",
+   "planMd": "data/m101/plan-md.jpg",
+   "thumb": "data/m101/thumb.jpg",
+   "pxPerMeter": 70.0,
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "points": [
+    {
+     "id": "m101-pt01",
+     "label": "L1-01",
+     "x": 674.0,
+     "y": 2092.0
+    },
+    {
+     "id": "m101-pt02",
+     "label": "L1-02",
+     "x": 688.0,
+     "y": 1770.0
+    },
+    {
+     "id": "m101-pt03",
+     "label": "L1-03",
+     "x": 828.0,
+     "y": 1490.0
+    },
+    {
+     "id": "m101-pt04",
+     "label": "L1-04",
+     "x": 1136.0,
+     "y": 1490.0
+    },
+    {
+     "id": "m101-pt05",
+     "label": "L1-05",
+     "x": 1430.0,
+     "y": 1490.0
+    },
+    {
+     "id": "m101-pt06",
+     "label": "L1-06",
+     "x": 1724.0,
+     "y": 1490.0
+    },
+    {
+     "id": "m101-pt07",
+     "label": "L1-07",
+     "x": 2032.0,
+     "y": 1490.0
+    },
+    {
+     "id": "m101-pt08",
+     "label": "L1-08",
+     "x": 2326.0,
+     "y": 1490.0
+    },
+    {
+     "id": "m101-pt09",
+     "label": "L1-09",
+     "x": 2620.0,
+     "y": 1490.0
+    },
+    {
+     "id": "m101-pt10",
+     "label": "L1-10",
+     "x": 2928.0,
+     "y": 1490.0
+    },
+    {
+     "id": "m101-pt11",
+     "label": "L1-11",
+     "x": 3068.0,
+     "y": 1798.0
+    },
+    {
+     "id": "m101-pt12",
+     "label": "L1-12",
+     "x": 3432.0,
+     "y": 1966.0
+    },
+    {
+     "id": "m101-pt13",
+     "label": "L1-13",
+     "x": 3754.0,
+     "y": 1784.0
+    }
+   ]
+  },
+  {
+   "id": "m102",
+   "projectId": "cedar",
+   "number": "M-102",
+   "name": "Level 2 HVAC Plan",
+   "prefix": "L2",
+   "w": 4800,
+   "h": 3200,
+   "plan": "data/m102/plan.png",
+   "planMd": "data/m102/plan-md.jpg",
+   "thumb": "data/m102/thumb.jpg",
+   "pxPerMeter": 70.0,
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "points": [
+    {
+     "id": "m102-pt01",
+     "label": "L2-01",
+     "x": 660.0,
+     "y": 2050.0
+    },
+    {
+     "id": "m102-pt02",
+     "label": "L2-02",
+     "x": 1080.0,
+     "y": 2008.0
+    },
+    {
+     "id": "m102-pt03",
+     "label": "L2-03",
+     "x": 1500.0,
+     "y": 2050.0
+    },
+    {
+     "id": "m102-pt04",
+     "label": "L2-04",
+     "x": 1920.0,
+     "y": 2008.0
+    },
+    {
+     "id": "m102-pt05",
+     "label": "L2-05",
+     "x": 2340.0,
+     "y": 2036.0
+    },
+    {
+     "id": "m102-pt06",
+     "label": "L2-06",
+     "x": 2585.0,
+     "y": 1644.0
+    }
+   ]
+  },
+  {
+   "id": "m201",
+   "projectId": "cedar",
+   "number": "M-201",
+   "name": "Mechanical Room 110 - Enlarged Plan",
+   "prefix": "MR",
+   "w": 4800,
+   "h": 3200,
+   "plan": "data/m201/plan.png",
+   "planMd": "data/m201/plan-md.jpg",
+   "thumb": "data/m201/thumb.jpg",
+   "pxPerMeter": 210.0,
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "points": [
+    {
+     "id": "m201-pt01",
+     "label": "MR-01",
+     "x": 1193.0,
+     "y": 2481.0
+    },
+    {
+     "id": "m201-pt02",
+     "label": "MR-02",
+     "x": 1886.0,
+     "y": 1851.0
+    },
+    {
+     "id": "m201-pt03",
+     "label": "MR-03",
+     "x": 1382.0,
+     "y": 1305.0
+    },
+    {
+     "id": "m201-pt04",
+     "label": "MR-04",
+     "x": 2138.0,
+     "y": 1221.0
+    }
+   ]
+  },
+  {
+   "id": "m101g",
+   "projectId": "northgate",
+   "number": "M-101",
+   "name": "Gymnasium HVAC Plan",
+   "prefix": "G",
+   "w": 4800,
+   "h": 3200,
+   "plan": "data/m101g/plan.png",
+   "planMd": "data/m101g/plan-md.jpg",
+   "thumb": "data/m101g/thumb.jpg",
+   "pxPerMeter": 100.0,
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "points": [
+    {
+     "id": "m101g-pt01",
+     "label": "G-01",
+     "x": 920.0,
+     "y": 2380.0
+    },
+    {
+     "id": "m101g-pt02",
+     "label": "G-02",
+     "x": 1520.0,
+     "y": 2180.0
+    },
+    {
+     "id": "m101g-pt03",
+     "label": "G-03",
+     "x": 2020.0,
+     "y": 1680.0
+    },
+    {
+     "id": "m101g-pt04",
+     "label": "G-04",
+     "x": 2620.0,
+     "y": 1180.0
+    },
+    {
+     "id": "m101g-pt05",
+     "label": "G-05",
+     "x": 3120.0,
+     "y": 780.0
+    }
+   ]
+  }
+ ],
+ "walks": [
+  {
+   "id": "m101-2026-10-06",
+   "sheetId": "m101",
+   "date": "2026-10-06",
+   "status": "done",
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "taps": [
+    {
+     "pointId": "m101-pt01",
+     "t": "2026-10-06T07:42:00"
+    },
+    {
+     "pointId": "m101-pt02",
+     "t": "2026-10-06T07:42:20"
+    },
+    {
+     "pointId": "m101-pt03",
+     "t": "2026-10-06T07:42:36"
+    },
+    {
+     "pointId": "m101-pt04",
+     "t": "2026-10-06T07:42:59"
+    },
+    {
+     "pointId": "m101-pt05",
+     "t": "2026-10-06T07:43:18"
+    },
+    {
+     "pointId": "m101-pt06",
+     "t": "2026-10-06T07:43:33"
+    },
+    {
+     "pointId": "m101-pt07",
+     "t": "2026-10-06T07:43:55"
+    },
+    {
+     "pointId": "m101-pt08",
+     "t": "2026-10-06T07:44:13"
+    },
+    {
+     "pointId": "m101-pt09",
+     "t": "2026-10-06T07:44:27"
+    },
+    {
+     "pointId": "m101-pt10",
+     "t": "2026-10-06T07:44:48"
+    },
+    {
+     "pointId": "m101-pt11",
+     "t": "2026-10-06T07:45:05"
+    },
+    {
+     "pointId": "m101-pt12",
+     "t": "2026-10-06T07:45:19"
+    },
+    {
+     "pointId": "m101-pt13",
+     "t": "2026-10-06T07:45:40"
+    }
+   ],
+   "shots": [
+    {
+     "id": "m101-2026-10-06-L1-01",
+     "pointId": "m101-pt01",
+     "pano": "data/m101/2026-10-06/p01.jpg",
+     "preview": "data/m101/2026-10-06/p01-prev.jpg",
+     "takenAt": "2026-10-06T07:42:00"
+    },
+    {
+     "id": "m101-2026-10-06-L1-02",
+     "pointId": "m101-pt02",
+     "pano": "data/m101/2026-10-06/p02.jpg",
+     "preview": "data/m101/2026-10-06/p02-prev.jpg",
+     "takenAt": "2026-10-06T07:42:20"
+    },
+    {
+     "id": "m101-2026-10-06-L1-03",
+     "pointId": "m101-pt03",
+     "pano": "data/m101/2026-10-06/p03.jpg",
+     "preview": "data/m101/2026-10-06/p03-prev.jpg",
+     "takenAt": "2026-10-06T07:42:36"
+    },
+    {
+     "id": "m101-2026-10-06-L1-04",
+     "pointId": "m101-pt04",
+     "pano": "data/m101/2026-10-06/p04.jpg",
+     "preview": "data/m101/2026-10-06/p04-prev.jpg",
+     "takenAt": "2026-10-06T07:42:59"
+    },
+    {
+     "id": "m101-2026-10-06-L1-05",
+     "pointId": "m101-pt05",
+     "pano": "data/m101/2026-10-06/p05.jpg",
+     "preview": "data/m101/2026-10-06/p05-prev.jpg",
+     "takenAt": "2026-10-06T07:43:18"
+    },
+    {
+     "id": "m101-2026-10-06-L1-06",
+     "pointId": "m101-pt06",
+     "pano": "data/m101/2026-10-06/p06.jpg",
+     "preview": "data/m101/2026-10-06/p06-prev.jpg",
+     "takenAt": "2026-10-06T07:43:33"
+    },
+    {
+     "id": "m101-2026-10-06-L1-07",
+     "pointId": "m101-pt07",
+     "pano": "data/m101/2026-10-06/p07.jpg",
+     "preview": "data/m101/2026-10-06/p07-prev.jpg",
+     "takenAt": "2026-10-06T07:43:55"
+    },
+    {
+     "id": "m101-2026-10-06-L1-08",
+     "pointId": "m101-pt08",
+     "pano": "data/m101/2026-10-06/p08.jpg",
+     "preview": "data/m101/2026-10-06/p08-prev.jpg",
+     "takenAt": "2026-10-06T07:44:13"
+    },
+    {
+     "id": "m101-2026-10-06-L1-09",
+     "pointId": "m101-pt09",
+     "pano": "data/m101/2026-10-06/p09.jpg",
+     "preview": "data/m101/2026-10-06/p09-prev.jpg",
+     "takenAt": "2026-10-06T07:44:27"
+    },
+    {
+     "id": "m101-2026-10-06-L1-10",
+     "pointId": "m101-pt10",
+     "pano": "data/m101/2026-10-06/p10.jpg",
+     "preview": "data/m101/2026-10-06/p10-prev.jpg",
+     "takenAt": "2026-10-06T07:44:48"
+    },
+    {
+     "id": "m101-2026-10-06-L1-11",
+     "pointId": "m101-pt11",
+     "pano": "data/m101/2026-10-06/p11.jpg",
+     "preview": "data/m101/2026-10-06/p11-prev.jpg",
+     "takenAt": "2026-10-06T07:45:05"
+    },
+    {
+     "id": "m101-2026-10-06-L1-12",
+     "pointId": "m101-pt12",
+     "pano": "data/m101/2026-10-06/p12.jpg",
+     "preview": "data/m101/2026-10-06/p12-prev.jpg",
+     "takenAt": "2026-10-06T07:45:19"
+    },
+    {
+     "id": "m101-2026-10-06-L1-13",
+     "pointId": "m101-pt13",
+     "pano": "data/m101/2026-10-06/p13.jpg",
+     "preview": "data/m101/2026-10-06/p13-prev.jpg",
+     "takenAt": "2026-10-06T07:45:40"
+    }
+   ]
+  },
+  {
+   "id": "m101-2026-11-17",
+   "sheetId": "m101",
+   "date": "2026-11-17",
+   "status": "done",
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "taps": [
+    {
+     "pointId": "m101-pt01",
+     "t": "2026-11-17T07:18:00"
+    },
+    {
+     "pointId": "m101-pt02",
+     "t": "2026-11-17T07:18:20"
+    },
+    {
+     "pointId": "m101-pt03",
+     "t": "2026-11-17T07:18:36"
+    },
+    {
+     "pointId": "m101-pt04",
+     "t": "2026-11-17T07:18:59"
+    },
+    {
+     "pointId": "m101-pt05",
+     "t": "2026-11-17T07:19:17"
+    },
+    {
+     "pointId": "m101-pt06",
+     "t": "2026-11-17T07:19:32"
+    },
+    {
+     "pointId": "m101-pt07",
+     "t": "2026-11-17T07:19:53"
+    },
+    {
+     "pointId": "m101-pt08",
+     "t": "2026-11-17T07:20:11"
+    },
+    {
+     "pointId": "m101-pt09",
+     "t": "2026-11-17T07:20:25"
+    },
+    {
+     "pointId": "m101-pt10",
+     "t": "2026-11-17T07:20:45"
+    },
+    {
+     "pointId": "m101-pt11",
+     "t": "2026-11-17T07:21:02"
+    },
+    {
+     "pointId": "m101-pt12",
+     "t": "2026-11-17T07:21:31"
+    },
+    {
+     "pointId": "m101-pt13",
+     "t": "2026-11-17T07:21:48"
+    }
+   ],
+   "shots": [
+    {
+     "id": "m101-2026-11-17-L1-01",
+     "pointId": "m101-pt01",
+     "pano": "data/m101/2026-11-17/p01.jpg",
+     "preview": "data/m101/2026-11-17/p01-prev.jpg",
+     "takenAt": "2026-11-17T07:18:00"
+    },
+    {
+     "id": "m101-2026-11-17-L1-02",
+     "pointId": "m101-pt02",
+     "pano": "data/m101/2026-11-17/p02.jpg",
+     "preview": "data/m101/2026-11-17/p02-prev.jpg",
+     "takenAt": "2026-11-17T07:18:20"
+    },
+    {
+     "id": "m101-2026-11-17-L1-03",
+     "pointId": "m101-pt03",
+     "pano": "data/m101/2026-11-17/p03.jpg",
+     "preview": "data/m101/2026-11-17/p03-prev.jpg",
+     "takenAt": "2026-11-17T07:18:36"
+    },
+    {
+     "id": "m101-2026-11-17-L1-04",
+     "pointId": "m101-pt04",
+     "pano": "data/m101/2026-11-17/p04.jpg",
+     "preview": "data/m101/2026-11-17/p04-prev.jpg",
+     "takenAt": "2026-11-17T07:18:59"
+    },
+    {
+     "id": "m101-2026-11-17-L1-05",
+     "pointId": "m101-pt05",
+     "pano": "data/m101/2026-11-17/p05.jpg",
+     "preview": "data/m101/2026-11-17/p05-prev.jpg",
+     "takenAt": "2026-11-17T07:19:17"
+    },
+    {
+     "id": "m101-2026-11-17-L1-06",
+     "pointId": "m101-pt06",
+     "pano": "data/m101/2026-11-17/p06.jpg",
+     "preview": "data/m101/2026-11-17/p06-prev.jpg",
+     "takenAt": "2026-11-17T07:19:32"
+    },
+    {
+     "id": "m101-2026-11-17-L1-07",
+     "pointId": "m101-pt07",
+     "pano": "data/m101/2026-11-17/p07.jpg",
+     "preview": "data/m101/2026-11-17/p07-prev.jpg",
+     "takenAt": "2026-11-17T07:19:53"
+    },
+    {
+     "id": "m101-2026-11-17-L1-08",
+     "pointId": "m101-pt08",
+     "pano": "data/m101/2026-11-17/p08.jpg",
+     "preview": "data/m101/2026-11-17/p08-prev.jpg",
+     "takenAt": "2026-11-17T07:20:11"
+    },
+    {
+     "id": "m101-2026-11-17-L1-09",
+     "pointId": "m101-pt09",
+     "pano": "data/m101/2026-11-17/p09.jpg",
+     "preview": "data/m101/2026-11-17/p09-prev.jpg",
+     "takenAt": "2026-11-17T07:20:25"
+    },
+    {
+     "id": "m101-2026-11-17-L1-10",
+     "pointId": "m101-pt10",
+     "pano": "data/m101/2026-11-17/p10.jpg",
+     "preview": "data/m101/2026-11-17/p10-prev.jpg",
+     "takenAt": "2026-11-17T07:20:45"
+    },
+    {
+     "id": "m101-2026-11-17-L1-11",
+     "pointId": "m101-pt11",
+     "pano": "data/m101/2026-11-17/p11.jpg",
+     "preview": "data/m101/2026-11-17/p11-prev.jpg",
+     "takenAt": "2026-11-17T07:21:02"
+    },
+    {
+     "id": "m101-2026-11-17-L1-12",
+     "pointId": "m101-pt12",
+     "pano": "data/m101/2026-11-17/p13.jpg",
+     "preview": "data/m101/2026-11-17/p13-prev.jpg",
+     "takenAt": "2026-11-17T07:21:31"
+    },
+    {
+     "id": "m101-2026-11-17-L1-13",
+     "pointId": "m101-pt13",
+     "pano": "data/m101/2026-11-17/p14.jpg",
+     "preview": "data/m101/2026-11-17/p14-prev.jpg",
+     "takenAt": "2026-11-17T07:21:48"
+    }
+   ]
+  },
+  {
+   "id": "m102-2026-10-20",
+   "sheetId": "m102",
+   "date": "2026-10-20",
+   "status": "done",
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "taps": [
+    {
+     "pointId": "m102-pt01",
+     "t": "2026-10-20T10:05:00"
+    },
+    {
+     "pointId": "m102-pt02",
+     "t": "2026-10-20T10:05:22"
+    },
+    {
+     "pointId": "m102-pt03",
+     "t": "2026-10-20T10:05:40"
+    },
+    {
+     "pointId": "m102-pt04",
+     "t": "2026-10-20T10:06:05"
+    },
+    {
+     "pointId": "m102-pt05",
+     "t": "2026-10-20T10:06:26"
+    },
+    {
+     "pointId": "m102-pt06",
+     "t": "2026-10-20T10:06:43"
+    }
+   ],
+   "shots": [
+    {
+     "id": "m102-2026-10-20-L2-01",
+     "pointId": "m102-pt01",
+     "pano": "data/m102/2026-10-20/p01.jpg",
+     "preview": "data/m102/2026-10-20/p01-prev.jpg",
+     "takenAt": "2026-10-20T10:05:00"
+    },
+    {
+     "id": "m102-2026-10-20-L2-02",
+     "pointId": "m102-pt02",
+     "pano": "data/m102/2026-10-20/p02.jpg",
+     "preview": "data/m102/2026-10-20/p02-prev.jpg",
+     "takenAt": "2026-10-20T10:05:22"
+    },
+    {
+     "id": "m102-2026-10-20-L2-03",
+     "pointId": "m102-pt03",
+     "pano": "data/m102/2026-10-20/p03.jpg",
+     "preview": "data/m102/2026-10-20/p03-prev.jpg",
+     "takenAt": "2026-10-20T10:05:40"
+    },
+    {
+     "id": "m102-2026-10-20-L2-04",
+     "pointId": "m102-pt04",
+     "pano": "data/m102/2026-10-20/p04.jpg",
+     "preview": "data/m102/2026-10-20/p04-prev.jpg",
+     "takenAt": "2026-10-20T10:06:05"
+    },
+    {
+     "id": "m102-2026-10-20-L2-05",
+     "pointId": "m102-pt05",
+     "pano": "data/m102/2026-10-20/p05.jpg",
+     "preview": "data/m102/2026-10-20/p05-prev.jpg",
+     "takenAt": "2026-10-20T10:06:26"
+    },
+    {
+     "id": "m102-2026-10-20-L2-06",
+     "pointId": "m102-pt06",
+     "pano": "data/m102/2026-10-20/p06.jpg",
+     "preview": "data/m102/2026-10-20/p06-prev.jpg",
+     "takenAt": "2026-10-20T10:06:43"
+    }
+   ]
+  },
+  {
+   "id": "m102-2026-11-17",
+   "sheetId": "m102",
+   "date": "2026-11-17",
+   "status": "done",
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "taps": [
+    {
+     "pointId": "m102-pt01",
+     "t": "2026-11-17T08:02:00"
+    },
+    {
+     "pointId": "m102-pt02",
+     "t": "2026-11-17T08:02:22"
+    },
+    {
+     "pointId": "m102-pt03",
+     "t": "2026-11-17T08:02:39"
+    },
+    {
+     "pointId": "m102-pt04",
+     "t": "2026-11-17T08:03:04"
+    },
+    {
+     "pointId": "m102-pt05",
+     "t": "2026-11-17T08:03:24"
+    },
+    {
+     "pointId": "m102-pt06",
+     "t": "2026-11-17T08:03:41"
+    }
+   ],
+   "shots": [
+    {
+     "id": "m102-2026-11-17-L2-01",
+     "pointId": "m102-pt01",
+     "pano": "data/m102/2026-11-17/p01.jpg",
+     "preview": "data/m102/2026-11-17/p01-prev.jpg",
+     "takenAt": "2026-11-17T08:02:00"
+    },
+    {
+     "id": "m102-2026-11-17-L2-02",
+     "pointId": "m102-pt02",
+     "pano": "data/m102/2026-11-17/p02.jpg",
+     "preview": "data/m102/2026-11-17/p02-prev.jpg",
+     "takenAt": "2026-11-17T08:02:22"
+    },
+    {
+     "id": "m102-2026-11-17-L2-03",
+     "pointId": "m102-pt03",
+     "pano": "data/m102/2026-11-17/p03.jpg",
+     "preview": "data/m102/2026-11-17/p03-prev.jpg",
+     "takenAt": "2026-11-17T08:02:39"
+    },
+    {
+     "id": "m102-2026-11-17-L2-04",
+     "pointId": "m102-pt04",
+     "pano": "data/m102/2026-11-17/p04.jpg",
+     "preview": "data/m102/2026-11-17/p04-prev.jpg",
+     "takenAt": "2026-11-17T08:03:04"
+    },
+    {
+     "id": "m102-2026-11-17-L2-05",
+     "pointId": "m102-pt05",
+     "pano": "data/m102/2026-11-17/p05.jpg",
+     "preview": "data/m102/2026-11-17/p05-prev.jpg",
+     "takenAt": "2026-11-17T08:03:24"
+    },
+    {
+     "id": "m102-2026-11-17-L2-06",
+     "pointId": "m102-pt06",
+     "pano": "data/m102/2026-11-17/p06.jpg",
+     "preview": "data/m102/2026-11-17/p06-prev.jpg",
+     "takenAt": "2026-11-17T08:03:41"
+    }
+   ]
+  },
+  {
+   "id": "m201-2026-09-22",
+   "sheetId": "m201",
+   "date": "2026-09-22",
+   "status": "done",
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "taps": [
+    {
+     "pointId": "m201-pt01",
+     "t": "2026-09-22T13:10:00"
+    },
+    {
+     "pointId": "m201-pt02",
+     "t": "2026-09-22T13:10:20"
+    },
+    {
+     "pointId": "m201-pt03",
+     "t": "2026-09-22T13:10:35"
+    },
+    {
+     "pointId": "m201-pt04",
+     "t": "2026-09-22T13:10:57"
+    }
+   ],
+   "shots": [
+    {
+     "id": "m201-2026-09-22-MR-01",
+     "pointId": "m201-pt01",
+     "pano": "data/m201/2026-09-22/p01.jpg",
+     "preview": "data/m201/2026-09-22/p01-prev.jpg",
+     "takenAt": "2026-09-22T13:10:00"
+    },
+    {
+     "id": "m201-2026-09-22-MR-02",
+     "pointId": "m201-pt02",
+     "pano": "data/m201/2026-09-22/p02.jpg",
+     "preview": "data/m201/2026-09-22/p02-prev.jpg",
+     "takenAt": "2026-09-22T13:10:20"
+    },
+    {
+     "id": "m201-2026-09-22-MR-03",
+     "pointId": "m201-pt03",
+     "pano": "data/m201/2026-09-22/p03.jpg",
+     "preview": "data/m201/2026-09-22/p03-prev.jpg",
+     "takenAt": "2026-09-22T13:10:35"
+    },
+    {
+     "id": "m201-2026-09-22-MR-04",
+     "pointId": "m201-pt04",
+     "pano": "data/m201/2026-09-22/p04.jpg",
+     "preview": "data/m201/2026-09-22/p04-prev.jpg",
+     "takenAt": "2026-09-22T13:10:57"
+    }
+   ]
+  },
+  {
+   "id": "m201-2026-10-20",
+   "sheetId": "m201",
+   "date": "2026-10-20",
+   "status": "done",
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "taps": [
+    {
+     "pointId": "m201-pt01",
+     "t": "2026-10-20T09:40:00"
+    },
+    {
+     "pointId": "m201-pt02",
+     "t": "2026-10-20T09:40:20"
+    },
+    {
+     "pointId": "m201-pt03",
+     "t": "2026-10-20T09:40:35"
+    },
+    {
+     "pointId": "m201-pt04",
+     "t": "2026-10-20T09:40:57"
+    }
+   ],
+   "shots": [
+    {
+     "id": "m201-2026-10-20-MR-01",
+     "pointId": "m201-pt01",
+     "pano": "data/m201/2026-10-20/p01.jpg",
+     "preview": "data/m201/2026-10-20/p01-prev.jpg",
+     "takenAt": "2026-10-20T09:40:00"
+    },
+    {
+     "id": "m201-2026-10-20-MR-02",
+     "pointId": "m201-pt02",
+     "pano": "data/m201/2026-10-20/p02.jpg",
+     "preview": "data/m201/2026-10-20/p02-prev.jpg",
+     "takenAt": "2026-10-20T09:40:20"
+    },
+    {
+     "id": "m201-2026-10-20-MR-03",
+     "pointId": "m201-pt03",
+     "pano": "data/m201/2026-10-20/p03.jpg",
+     "preview": "data/m201/2026-10-20/p03-prev.jpg",
+     "takenAt": "2026-10-20T09:40:35"
+    },
+    {
+     "id": "m201-2026-10-20-MR-04",
+     "pointId": "m201-pt04",
+     "pano": "data/m201/2026-10-20/p04.jpg",
+     "preview": "data/m201/2026-10-20/p04-prev.jpg",
+     "takenAt": "2026-10-20T09:40:57"
+    }
+   ]
+  },
+  {
+   "id": "m201-2026-11-17",
+   "sheetId": "m201",
+   "date": "2026-11-17",
+   "status": "done",
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "taps": [
+    {
+     "pointId": "m201-pt01",
+     "t": "2026-11-17T07:51:00"
+    },
+    {
+     "pointId": "m201-pt02",
+     "t": "2026-11-17T07:51:20"
+    },
+    {
+     "pointId": "m201-pt03",
+     "t": "2026-11-17T07:51:35"
+    },
+    {
+     "pointId": "m201-pt04",
+     "t": "2026-11-17T07:51:57"
+    }
+   ],
+   "shots": [
+    {
+     "id": "m201-2026-11-17-MR-01",
+     "pointId": "m201-pt01",
+     "pano": "data/m201/2026-11-17/p01.jpg",
+     "preview": "data/m201/2026-11-17/p01-prev.jpg",
+     "takenAt": "2026-11-17T07:51:00"
+    },
+    {
+     "id": "m201-2026-11-17-MR-02",
+     "pointId": "m201-pt02",
+     "pano": "data/m201/2026-11-17/p02.jpg",
+     "preview": "data/m201/2026-11-17/p02-prev.jpg",
+     "takenAt": "2026-11-17T07:51:20"
+    },
+    {
+     "id": "m201-2026-11-17-MR-03",
+     "pointId": "m201-pt03",
+     "pano": "data/m201/2026-11-17/p03.jpg",
+     "preview": "data/m201/2026-11-17/p03-prev.jpg",
+     "takenAt": "2026-11-17T07:51:35"
+    },
+    {
+     "id": "m201-2026-11-17-MR-04",
+     "pointId": "m201-pt04",
+     "pano": "data/m201/2026-11-17/p04.jpg",
+     "preview": "data/m201/2026-11-17/p04-prev.jpg",
+     "takenAt": "2026-11-17T07:51:57"
+    }
+   ]
+  },
+  {
+   "id": "m101g-2026-10-13",
+   "sheetId": "m101g",
+   "date": "2026-10-13",
+   "status": "done",
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "taps": [
+    {
+     "pointId": "m101g-pt01",
+     "t": "2026-10-13T15:20:00"
+    },
+    {
+     "pointId": "m101g-pt02",
+     "t": "2026-10-13T15:20:22"
+    },
+    {
+     "pointId": "m101g-pt03",
+     "t": "2026-10-13T15:20:41"
+    },
+    {
+     "pointId": "m101g-pt04",
+     "t": "2026-10-13T15:21:07"
+    },
+    {
+     "pointId": "m101g-pt05",
+     "t": "2026-10-13T15:21:28"
+    }
+   ],
+   "shots": [
+    {
+     "id": "m101g-2026-10-13-G-01",
+     "pointId": "m101g-pt01",
+     "pano": "data/m101g/2026-10-13/p01.jpg",
+     "preview": "data/m101g/2026-10-13/p01-prev.jpg",
+     "takenAt": "2026-10-13T15:20:00"
+    },
+    {
+     "id": "m101g-2026-10-13-G-02",
+     "pointId": "m101g-pt02",
+     "pano": "data/m101g/2026-10-13/p02.jpg",
+     "preview": "data/m101g/2026-10-13/p02-prev.jpg",
+     "takenAt": "2026-10-13T15:20:22"
+    },
+    {
+     "id": "m101g-2026-10-13-G-03",
+     "pointId": "m101g-pt03",
+     "pano": "data/m101g/2026-10-13/p03.jpg",
+     "preview": "data/m101g/2026-10-13/p03-prev.jpg",
+     "takenAt": "2026-10-13T15:20:41"
+    },
+    {
+     "id": "m101g-2026-10-13-G-04",
+     "pointId": "m101g-pt04",
+     "pano": "data/m101g/2026-10-13/p04.jpg",
+     "preview": "data/m101g/2026-10-13/p04-prev.jpg",
+     "takenAt": "2026-10-13T15:21:07"
+    },
+    {
+     "id": "m101g-2026-10-13-G-05",
+     "pointId": "m101g-pt05",
+     "pano": "data/m101g/2026-10-13/p05.jpg",
+     "preview": "data/m101g/2026-10-13/p05-prev.jpg",
+     "takenAt": "2026-10-13T15:21:28"
+    }
+   ]
+  },
+  {
+   "id": "m101g-2026-11-10",
+   "sheetId": "m101g",
+   "date": "2026-11-10",
+   "status": "done",
+   "heading": {
+    "mode": "fixed",
+    "offset": 0
+   },
+   "taps": [
+    {
+     "pointId": "m101g-pt01",
+     "t": "2026-11-10T15:05:00"
+    },
+    {
+     "pointId": "m101g-pt02",
+     "t": "2026-11-10T15:05:22"
+    },
+    {
+     "pointId": "m101g-pt03",
+     "t": "2026-11-10T15:05:41"
+    },
+    {
+     "pointId": "m101g-pt04",
+     "t": "2026-11-10T15:06:07"
+    },
+    {
+     "pointId": "m101g-pt05",
+     "t": "2026-11-10T15:06:28"
+    }
+   ],
+   "shots": [
+    {
+     "id": "m101g-2026-11-10-G-01",
+     "pointId": "m101g-pt01",
+     "pano": "data/m101g/2026-11-10/p01.jpg",
+     "preview": "data/m101g/2026-11-10/p01-prev.jpg",
+     "takenAt": "2026-11-10T15:05:00"
+    },
+    {
+     "id": "m101g-2026-11-10-G-02",
+     "pointId": "m101g-pt02",
+     "pano": "data/m101g/2026-11-10/p02.jpg",
+     "preview": "data/m101g/2026-11-10/p02-prev.jpg",
+     "takenAt": "2026-11-10T15:05:22"
+    },
+    {
+     "id": "m101g-2026-11-10-G-03",
+     "pointId": "m101g-pt03",
+     "pano": "data/m101g/2026-11-10/p03.jpg",
+     "preview": "data/m101g/2026-11-10/p03-prev.jpg",
+     "takenAt": "2026-11-10T15:05:41"
+    },
+    {
+     "id": "m101g-2026-11-10-G-04",
+     "pointId": "m101g-pt04",
+     "pano": "data/m101g/2026-11-10/p04.jpg",
+     "preview": "data/m101g/2026-11-10/p04-prev.jpg",
+     "takenAt": "2026-11-10T15:06:07"
+    },
+    {
+     "id": "m101g-2026-11-10-G-05",
+     "pointId": "m101g-pt05",
+     "pano": "data/m101g/2026-11-10/p05.jpg",
+     "preview": "data/m101g/2026-11-10/p05-prev.jpg",
+     "takenAt": "2026-11-10T15:06:28"
+    }
+   ]
+  }
+ ]
+}
