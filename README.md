@@ -32,11 +32,9 @@ When starting a walk, choose **iPhone photos** instead of **360 camera**. At eac
 
 ### Full-size originals and backing up (the OneDrive workflow)
 
-**Originals are kept untouched.** Every photo keeps two versions:
-- a **viewing copy**: 4096 px for 360s, 2560 px for phone photos, plus a small preview
-- the **untouched original file** from the X4 or iPhone, byte for byte
+**Viewing copies only, by default.** Every photo is stored as a **viewing copy** (4096 px for 360s, 2560 px for phone photos, plus a small preview). That keeps phones and OneDrive small: about 100–150 MB per X4 walk instead of 1–1.5 GB.
 
-The viewer uses the viewing copy (a full-detail zoomable viewer for 72 MP originals is a possible later step). Keeping originals can be turned off in **About → Keep full-size originals**. If the phone runs out of space, the photo is still placed and the app says the original wasn't kept.
+**Originals are opt-in:** **About → Keep full-size originals** (off by default) also keeps the untouched camera file, byte for byte, and puts it in the walk file. Either way the originals stay on the camera's memory card. If the phone runs out of space, the photo is still placed and the app says the original wasn't kept.
 
 **Originals don't pile up on phones:**
 - **X4 originals** stay on the phone only until the walk is saved to OneDrive with originals included. Then they're removed from the phone automatically: they're in that file, and still on the camera card.
@@ -47,7 +45,7 @@ The viewer uses the viewing copy (a full-detail zoomable viewer for 72 MP origin
 1. **The app asks.** Ending a phone-photo walk, or saving imported X4 photos, pops up **"Last step: back up this walk."**
 2. **One file.** **Save walk file** builds one `.zip` named after the job, sheet and date (e.g. `250134_M-101_2026-11-30_with-originals_walk.zip`).
 3. **Saved to OneDrive.** On iPhone the share sheet opens: tap **Save to Files → OneDrive → the job folder**.
-4. **Originals included.** **"Include full-size originals"** is on by default, and the dialog shows the file size with and without them.
+4. **Originals.** When the originals setting is on, **"Include full-size originals"** is checked in the backup dialog, which shows the file size with and without them.
 5. **Warnings until it's done.** A walk that isn't backed up shows a **!** on its date, a **"Not backed up yet"** banner with **Back up now**, and a "walks not backed up" count on the home screen. They go away once it's backed up.
 6. **Freeing space.** Once a walk is backed up, the sheet's ⋯ menu offers **Free up space: remove originals** (viewing photos stay) and **remove walk from this phone**. Neither is offered for a walk that isn't backed up.
 7. **Opening on another phone.** **Open a walk file** (home screen and menu) explains where to look (OneDrive → job folder → `_walk.zip`) and restores the walk, including originals. A walk opened from a backup file counts as backed up.
@@ -114,6 +112,8 @@ On the hosted app (its own https link, not the claude.ai preview), the backup di
 These are delegated permissions, so the app acts as the signed-in person and can only reach folders that person can already open.
 
 ### Decisions worth knowing
+
+- **Moving a dot that has photos** asks: **Add a new dot here instead** (recommended, keeps comparisons honest) or **Move it** (it was in the wrong place). Each walk remembers where the dots were when it was shot, so moving a dot later doesn't drag old photos to the new spot. New dots always go at the end of the walk order. Dot edits save immediately, and **Done** waits for the save.
 
 - **Clock offset ≈ ±5 s.** Timestamps can't separate the camera clock offset from your tap-to-shutter delay, so the displayed offset includes your usual delay. Matching doesn't depend on it. The test with a true 47 s offset showed **48 s**, and **all 24 photos were placed correctly**.
 - **Fallback to order.** If photos have no capture time, or the times are bunched together (which means the Insta360 app wrote the export time instead of the capture time), the app matches by order. It explains why and flags each row for review.
@@ -262,7 +262,7 @@ node e2e_team.js http://localhost:8771/ <outdir>            # two/three people s
 ### Not tested on real hardware (check these first)
 
 - **Real Insta360 X4 exports.**
-  - Whether the Insta360 app's exported JPEG keeps **DateTimeOriginal** as the capture time. If it doesn't, the app falls back to order and says so.
+  - **Confirmed on a real X4:** the Insta360 *phone app* export stamps the **export** time (file name and EXIF), not the capture time, so the app falls back to order. The camera's own `.insp` name (`IMG_YYYYMMDD_HHMMSS_00_NNN`) has the real time. Next: test Insta360 Studio batch export, then an automatic fix.
   - Whether exports are exactly 2:1.
   - Real file sizes.
 - **iPhone Safari behavior:**

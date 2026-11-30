@@ -187,10 +187,18 @@ const waitText = (p, sel, s, t) => p.waitForFunction(([sel, s]) => { const e = d
   await D.mouse.move(sc[0], sc[1]); await D.mouse.down(); await D.mouse.move(sc[0] + 80, sc[1] + 50, { steps: 8 }); await D.mouse.up();
   await D.waitForSelector(".sheet h2"); const askTxt = await D.text(".sheet");
   await D.screenshot({ path: `${OUT}/team-06-move-warning.png` });
-  ok(askTxt.includes(`Move ${before.label}?`) && askTxt.includes("photos from 1 walk"), `dragging ${before.label} (has photos) asks first`);
-  await D.tap('.sheet [data-v="0"]'); await D.waitForTimeout(700);
+  ok(askTxt.includes(`${before.label} already has photos`) && askTxt.includes("photos from 1 walk") && askTxt.includes("Add a new dot here instead"), `dragging ${before.label} (has photos) asks: add a new dot instead, or move it`);
+  await D.tap('.sheet [data-k="cancel"]'); await D.waitForTimeout(700);
   ok(await D.evaluate(async ([sid, x]) => (await Store.sheet(sid)).points[0].x === x, [sid, before.x]), "Cancel puts the dot back where it was");
-  await D.tap(".pill-btn.accent"); await D.waitForTimeout(500);
+  // drag again → "Add a new dot here instead" → tap Done right away → plan shows the new dot at the end, old dot unmoved
+  const nBefore = await D.evaluate(async (sid) => (await Store.sheet(sid)).points.length, sid);
+  await D.mouse.move(sc[0], sc[1]); await D.mouse.down(); await D.mouse.move(sc[0] + 90, sc[1] + 60, { steps: 8 }); await D.mouse.up();
+  await D.waitForSelector('.sheet [data-k="new"]'); await D.waitForTimeout(450); await D.tap('.sheet [data-k="new"]');
+  await D.waitForTimeout(50); await D.tap(".pill-btn.accent"); await D.waitForFunction((b) => location.hash === b, `#/p/${pid}/s/${sid}`);
+  const after = await D.evaluate(async (sid) => (await Store.sheet(sid)).points, sid);
+  ok(after.length === nBefore + 1 && after[0].x === before.x && after[after.length - 1].x !== before.x, "“Add a new dot here instead” → new dot added at the end of the route, the old dot keeps its spot and photos");
+  await D.waitForSelector(".tool-title .t2");
+  ok((await D.text(".tool-title .t2")).includes(`${after.length} capture points`), "tapping Done right away: the plan opens with every dot saved (no stale positions)");
 
   console.log("\n=== Opening a walk file for a job you haven't joined ===");
   const S = await person(browser, "TOKEN-SAM", { mobile: true });

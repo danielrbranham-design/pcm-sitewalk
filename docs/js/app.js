@@ -58,6 +58,14 @@
       s.addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b || e.target === s) { s.remove(); res(!!(b && b.dataset.v === "1")); } });
     });
   }
+  /** Dialog with several choices. opts: [[key, label, "primary"|"danger"|""]]. Resolves to a key, or "cancel". */
+  function choose(msg, detail, opts) {
+    return new Promise((res) => {
+      const s = sheetModal(`<h2>${esc(msg)}</h2>${detail ? `<p class="card-meta" style="margin:-4px 0 14px">${esc(detail)}</p>` : ""}
+        <div class="btn-row" style="flex-direction:column">${opts.map(([k, l, c]) => `<button class="btn ${c || ""}" data-k="${k}">${esc(l)}</button>`).join("")}<button class="btn" data-k="cancel">Cancel</button></div>`, "Choose");
+      s.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b || e.target === s) { s.remove(); res(b ? b.dataset.k : "cancel"); } });
+    });
+  }
   function walkLabel(w, walks) {
     const same = walks.filter((x) => x.date === w.date);
     const k = same.indexOf(w);
@@ -408,9 +416,12 @@
     function render() {
       const w = done[wi];
       const shots = w ? ctx.shots.get(w.id) : new Map();
-      pv.setPins(sheet.points.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, style: w && ctx.has(w.id, p.id) ? undefined : "empty" })));
-      pv.setRoute(sheet.points.map((p) => [p.x, p.y]), "#f26b1d");
-      const sel = lv && w && lv.walkId === w.id && sheet.points.find((x) => x.id === lv.pointId);
+      // show each walk's photos where the dots were when it was walked (dots moved later don't drag old photos along)
+      const at = w && w.pointsAt ? new Map(w.pointsAt.map((q) => [q.id, q])) : null;
+      const pts = sheet.points.map((p) => (at && at.has(p.id) ? { ...p, x: at.get(p.id).x, y: at.get(p.id).y } : p));
+      pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, style: w && ctx.has(w.id, p.id) ? undefined : "empty" })));
+      pv.setRoute(pts.map((p) => [p.x, p.y]), "#f26b1d");
+      const sel = lv && w && lv.walkId === w.id && pts.find((x) => x.id === lv.pointId);
       pv.setSelected(sel ? { id: sel.id, x: sel.x, y: sel.y, yaw: lv.heading, hfov: Math.min(110, lv.hfov || 90), color: "#f26b1d" } : null);
       const hint = document.getElementById("hint");
       const actions = [];
@@ -504,6 +515,7 @@
       const u = Shared.on(proj) ? await MS.user().catch(() => null) : null;
       const w = await Store.saveWalk({ id: Store.uid(), sheetId: sheet.id, date: localDate(Date.now()), startedAt: Date.now(), status: "active", mode: b.dataset.m,
         jobFolderId: proj.oneDrive ? proj.oneDrive.id : undefined, by: u ? (u.name || u.username) : undefined,
+        pointsAt: sheet.points.map((p) => ({ id: p.id, x: p.x, y: p.y })), // where the dots were for this walk
         taps: [], log: [], cursor: 0, heading: { ...(sheet.heading || { mode: "travel", offset: 0 }) } });
       go(`${ctx.base}/walk/${w.id}`);
     });
@@ -522,14 +534,14 @@
     document.body.classList.add("fullscreen");
     let sheet = await Store.rawSheet(sid);
     let pts = sheet.points.map((p) => ({ ...p }));
-    let prefix = sheet.prefix || "P", adding = pts.length === 0, sel = null, saveT = null, dirty = false, dragFrom = null;
+    let prefix = sheet.prefix || "P", adding = pts.length === 0, sel = null, dragFrom = null, saving = Promise.resolve();
     const okMoved = new Set(); // points the person already agreed to move this session
     const walksAt = (id) => ctx.walks.filter((w) => ctx.has(w.id, id)).length;
     $app.innerHTML = `<div class="tool">
       <div class="tool-bar">
-        <a class="icon-btn" href="${ctx.base}" aria-label="Done">${I.back}</a>
+        <a class="icon-btn ed-done" href="${ctx.base}" aria-label="Done">${I.back}</a>
         <div class="tool-title"><div class="t1">Capture points</div><div class="t2">${esc(ctx.sheet.number)} · ${esc(ctx.sheet.name)}</div></div>
-        <a class="pill-btn accent" href="${ctx.base}">${I.check}<span>Done</span></a>
+        <a class="pill-btn accent ed-done" href="${ctx.base}">${I.check}<span>Done</span></a>
       </div>
       <div class="chips edit-bar">
         <label class="prefix-field"><span>Prefix</span><input type="text" id="prefix" value="${esc(prefix)}" maxlength="6" autocomplete="off"></label>
@@ -549,19 +561,23 @@
         if (x < 0 || y < 0 || x > sheet.w || y > sheet.h) return;
         const n = nextNum();
         const p = { id: Store.uid(), label: `${prefix}-${pad2(n)}`, x: Math.round(x), y: Math.round(y) };
-        const at = sel ? pts.findIndex((q) => q.id === sel) + 1 : pts.length;
-        pts.splice(at, 0, p); sel = p.id; save(); render();
+        pts.push(p); sel = p.id; save(); render(); // new dots go at the end of the walk order (Earlier/Later to reorder)
       },
       onDragStart: (p) => { sel = p.id; const q = pts.find((z) => z.id === p.id); dragFrom = q ? { id: q.id, x: q.x, y: q.y } : null; return true; },
+      onDragCancel: () => { const q = dragFrom && pts.find((z) => z.id === dragFrom.id); if (q) { q.x = dragFrom.x; q.y = dragFrom.y; } dragFrom = null; render(); }, // a pinch started on a dot
       onDragMove: (p, x, y) => { const q = pts.find((z) => z.id === p.id); q.x = Math.round(Math.max(0, Math.min(sheet.w, x))); q.y = Math.round(Math.max(0, Math.min(sheet.h, y))); render(); },
       onDragEnd: async (p) => {
         const q = pts.find((z) => z.id === p.id), from = dragFrom; dragFrom = null;
         const n = q ? walksAt(q.id) : 0;
         if (q && from && n && !okMoved.has(q.id)) {
-          // moving a point that already has photos makes old and new walks harder to compare
-          if (!(await ask(`Move ${q.label}?`, "Move it", false, `${q.label} has photos from ${n} walk${n > 1 ? "s" : ""}. If it moves, those photos and future ones won't be from the same spot. Fine if the dot was in the wrong place; otherwise put it back.`))) {
-            q.x = from.x; q.y = from.y; render(); return;
+          // moving a point that already has photos: usually you want a NEW dot (keeps old/new comparisons honest)
+          const c = await choose(`${q.label} already has photos`, `It has photos from ${n} walk${n > 1 ? "s" : ""}, taken at its old spot. For photos at a new spot, add a new dot so “compare” stays apples-to-apples. Only move ${q.label} if it was in the wrong place.`,
+            [["new", "Add a new dot here instead", "primary"], ["move", `Move ${q.label} (it was in the wrong place)`, ""]]);
+          if (c === "new") {
+            const np = { id: Store.uid(), label: `${prefix}-${pad2(nextNum())}`, x: q.x, y: q.y };
+            q.x = from.x; q.y = from.y; pts.push(np); sel = np.id; save(); render(); toast(`${np.label} added — ${q.label} stays where it was`); return;
           }
+          if (c !== "move") { q.x = from.x; q.y = from.y; render(); return; }
           okMoved.add(q.id);
         }
         save(); render();
@@ -569,7 +585,12 @@
     });
     stage.insertBefore(pv.el, stage.firstChild);
     function nextNum() { let m = 0; for (const p of pts) { const k = /-(\d+)$/.exec(p.label); if (k && p.label.startsWith(prefix + "-")) m = Math.max(m, +k[1]); } return m + 1; }
-    function save() { dirty = true; clearTimeout(saveT); saveT = setTimeout(async () => { sheet = await Store.updateSheet(sid, { points: pts, prefix, editedAt: Date.now() }); dirty = false; Shared.schedule(pid); }, 300); }
+    /** Saves right away (queued in order) — leaving the editor waits for the last save, so the plan never shows old spots. */
+    function save() {
+      const snap = { points: pts.map((p) => ({ ...p })), prefix, editedAt: Date.now() };
+      saving = saving.then(() => Store.updateSheet(sid, snap)).then((r) => { sheet = r; Shared.schedule(pid); })
+        .catch((e) => toast("Couldn't save the points: " + (e.message || e), 5000));
+    }
     function render() {
       pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, style: p.id === sel ? "sel" : undefined })));
       pv.setRoute(pts.map((p) => [p.x, p.y]), "#f26b1d");
@@ -579,7 +600,7 @@
       const sp = pts.find((p) => p.id === sel);
       if (sp) {
         const i = pts.indexOf(sp);
-        hint.innerHTML = `<div class="grow"><div class="h1">${esc(sp.label)} · stop ${i + 1} of ${pts.length}</div><div class="h2">Drag to move. ${adding ? "Next tap adds a point after this one." : ""}</div></div>
+        hint.innerHTML = `<div class="grow"><div class="h1">${esc(sp.label)} · stop ${i + 1} of ${pts.length}</div><div class="h2">Drag to move. Earlier/Later changes the walk order.</div></div>
           <div class="hint-actions"><button class="btn sm" id="pUp" ${i === 0 ? "disabled" : ""}>Earlier</button><button class="btn sm" id="pDn" ${i === pts.length - 1 ? "disabled" : ""}>Later</button><button class="btn sm danger" id="pDel">${I.trash}</button></div>`;
         document.getElementById("pUp").onclick = () => { pts.splice(i, 1); pts.splice(i - 1, 0, sp); save(); render(); };
         document.getElementById("pDn").onclick = () => { pts.splice(i, 1); pts.splice(i + 1, 0, sp); save(); render(); };
@@ -599,7 +620,12 @@
     document.getElementById("zIn").onclick = () => pv.zoomAt(1.8, pv.vw / 2, pv.vh / 2, true);
     document.getElementById("zOut").onclick = () => pv.zoomAt(1 / 1.8, pv.vw / 2, pv.vh / 2, true);
     document.getElementById("zFit").onclick = () => pv.fit(true);
-    cleanup = () => { clearTimeout(saveT); if (dirty) Store.updateSheet(sid, { points: pts, prefix, editedAt: Date.now() }).then(() => Shared.schedule(pid, 300)).catch(() => {}); pv.destroy(); };
+    $app.querySelectorAll(".ed-done").forEach((a) => (a.onclick = async (e) => {
+      e.preventDefault(); a.style.opacity = ".6";
+      await saving; // make sure every dot is saved before the plan loads
+      go(ctx.base);
+    }));
+    cleanup = () => { pv.destroy(); };
   }
 
   // ---------- FIELD CAPTURE ----------
@@ -1511,7 +1537,7 @@
     const manifest = { format: "pcm-sitewalk-walk", version: 2, exportedAt: new Date().toISOString(), app: CFG.productName, includesOriginals: !!includeOriginals,
       project: { id: p.id, name: p.name, short: p.short || p.name, address: p.address || "", job: p.job || "", gc: p.gc || "", sample: !!p.sample,
         ...(p.oneDrive && p.oneDrive.driveId ? { oneDrive: { driveId: p.oneDrive.driveId, id: p.oneDrive.id, name: p.oneDrive.name, webUrl: p.oneDrive.webUrl, jobFolder: p.oneDrive.jobFolder } } : {}) },
-      sheet: sheetMeta, walk: { id: w.id, date: w.date, mode: w.mode || "360", startedAt: w.startedAt, endedAt: w.endedAt || null, taps: w.taps, log: w.log || [], heading: w.heading || null, by: w.by || undefined }, shots };
+      sheet: sheetMeta, walk: { id: w.id, date: w.date, mode: w.mode || "360", startedAt: w.startedAt, endedAt: w.endedAt || null, taps: w.taps, log: w.log || [], heading: w.heading || null, by: w.by || undefined, pointsAt: w.pointsAt || undefined }, shots };
     files.unshift({ name: "walk.json", data: new TextEncoder().encode(JSON.stringify(manifest, null, 1)) });
     const blob = await Zip.writeBlob(files, onProgress);
     const job = (p.job || p.short || "").toString().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -1589,7 +1615,7 @@
       }
       else if (prior && !(await ask("Replace the copy of this walk on this phone?", "Replace", false, `${fmtDate(m.walk.date)} on ${m.sheet.number}`))) { if (t) t.remove(); return; }
       await Store.saveWalk({ id: wid, sheetId: sid, date: m.walk.date, startedAt: m.walk.startedAt, endedAt: m.walk.endedAt, status: "done", mode: m.walk.mode || "360", taps: m.walk.taps, log: m.walk.log, cursor: 0, heading: m.walk.heading || { mode: "travel", offset: 0 },
-        ...(opts.remoteItemId ? { remoteItemIds: [opts.remoteItemId] } : {}), by: m.walk.by || undefined }, true);
+        ...(opts.remoteItemId ? { remoteItemIds: [opts.remoteItemId] } : {}), by: m.walk.by || undefined, pointsAt: m.walk.pointsAt || undefined }, true);
       if (prior && !prior.sample) for (const s of await Store.rawShots(wid)) await Store._del("shots", s.id);
       const res = await Store.replaceShots(wid, m.shots.map((s) => ({ id: s.id + (prior && prior.sample ? "-c" : ""), pointId: s.pointId, kind: s.kind || "360", w: s.w || undefined, h: s.h || undefined, takenAt: s.takenAt, name: s.name, align: s.align,
         blob: blob(s.file), previewBlob: blob(s.preview),
@@ -1696,7 +1722,7 @@
         <h3>Microsoft OneDrive</h3>
         ${await msSection()}
         <h3>Full-size originals</h3>
-        <label class="check-row"><input type="checkbox" id="keepOrig" ${Store.keepOriginals() ? "checked" : ""}><span><b>Keep full-size originals</b><small>Keeps the untouched camera file so the walk file you save to OneDrive carries it. X4 originals only stay on the phone until that copy is saved, then they're removed automatically to free space.</small></span></label>
+        <label class="check-row"><input type="checkbox" id="keepOrig" ${Store.keepOriginals() ? "checked" : ""}><span><b>Keep full-size originals</b><small>Off by default: the app keeps viewing copies only (4096×2048 for 360s), which keeps phones and OneDrive small. Turn on to also keep the untouched camera file in the walk file you save to OneDrive (about 25–30 MB per X4 photo). The originals are always still on the camera's memory card.</small></span></label>
         <h3>Backing up</h3>
         <p>${Sync.enabled ? "Your walks are saved online automatically. You can still save a walk file to OneDrive as an extra archive (⋯ → Back up walk file)." : "After every walk, the app asks you to <b>back up</b>: it makes one walk file and you save it to the job's OneDrive or Teams folder. Walks that aren't backed up show a <b>!</b> warning. Once a walk is backed up, you can free up space from the sheet's ⋯ menu."}</p>
         <p><button class="btn danger" id="wipe">${I.trash} Delete all my projects from this device</button></p>

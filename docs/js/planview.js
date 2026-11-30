@@ -227,6 +227,7 @@
           drag = null;
           if (this.o.onDragStart) { const c = this.hit(x, y); if (c && c.items.length === 1 && this.o.onDragStart(c.items[0])) drag = { pin: c.items[0] }; }
         } else if (this.pointers.size === 2) {
+          if (drag) { if (this.o.onDragCancel) this.o.onDragCancel(drag.pin); drag = null; } // pinch started on a dot: zoom, don't move it
           const [a, b] = [...this.pointers.values()];
           pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], s: this.s, tx: this.tx, ty: this.ty };
           moved = 99;
@@ -246,7 +247,7 @@
         } else if (pan && drag) {
           const [x, y] = pos(e);
           moved = Math.max(moved, Math.hypot(x - pan.x, y - pan.y));
-          if (moved >= 6) { const q = this.toSheet(x, y); drag.moved = true; this.o.onDragMove && this.o.onDragMove(drag.pin, q[0], q[1]); }
+          if (moved >= 10) { const q = this.toSheet(x, y); drag.moved = true; this.o.onDragMove && this.o.onDragMove(drag.pin, q[0], q[1]); }
         } else if (pan) {
           const [x, y] = pos(e);
           moved = Math.max(moved, Math.hypot(x - pan.x, y - pan.y));

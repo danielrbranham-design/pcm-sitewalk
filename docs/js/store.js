@@ -77,7 +77,8 @@
 
   const Store = {
     uid, remoteUrl,
-    keepOriginals() { try { return localStorage.getItem("sw-keep-originals") !== "0"; } catch (e) { return true; } },
+    /** Full-size originals are OFF unless turned on in About (viewing copies only by default). */
+    keepOriginals() { try { return localStorage.getItem("sw-keep-originals") === "1"; } catch (e) { return false; } },
     setKeepOriginals(on) { try { localStorage.setItem("sw-keep-originals", on ? "1" : "0"); } catch (e) {} },
     async init() {
       const r = await fetch("data/projects.json");

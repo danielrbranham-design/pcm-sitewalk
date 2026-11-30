@@ -16,6 +16,8 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   console.log("\n=== Originals + backup ===");
   await p.goto(base); await p.waitForSelector("#newProj");
   ok(!!(await p.$("#openWalk")), "home screen has an “Open a walk file” button");
+  ok(await ev(() => !Store.keepOriginals()), "full-size originals are OFF by default (viewing copies only)");
+  await ev(() => Store.setKeepOriginals(true)); // the rest of this test covers the workflow with the setting turned on
   const ids = await ev(async () => {
     const img = await (await fetch("data/m102/plan-md.jpg")).blob(), th = await (await fetch("data/m102/thumb.jpg")).blob();
     const pr = await Store.saveProject({ id: Store.uid(), name: "TWG", short: "TWG", address: "", job: "250134", gc: "" });
