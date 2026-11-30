@@ -359,13 +359,26 @@
     markForm(s);
     s.querySelector("#dwgSave").onclick = async () => {
       const val = (k, i) => s.querySelector(`[data-k="${k}"][data-i="${i}"]`).value.trim();
-      let first = null;
+      const btn = s.querySelector("#dwgSave"); if (btn.disabled) return;
+      btn.disabled = true; btn.textContent = "Saving…";
+      let first = null; const saved = [];
+      try {
       for (let i = 0; i < pages.length; i++) {
         const pg = pages[i];
         const rec = await Store.saveSheet({ id: Store.uid(), projectId: p.id, number: val("number", i) || `S-${i + 1}`, name: val("name", i) || "Sheet",
           prefix: (val("prefix", i) || "P").replace(/[^A-Za-z0-9]/g, "").slice(0, 6) || "P", w: pg.w, h: pg.h, mdW: pg.mdW,
           planBlob: pg.planBlob, planMdBlob: pg.planMdBlob, thumbBlob: pg.thumbBlob, points: [], heading: { mode: "travel", offset: 0 }, created: Date.now(), editedAt: Date.now() });
-        first = first || rec;
+        first = first || rec; saved.push(rec.id);
+      }
+      } catch (err) {
+        for (const id of saved) await Store._del("sheets", id).catch(() => {});
+        btn.disabled = false; btn.textContent = `Save ${pages.length > 1 ? pages.length + " sheets" : "sheet"}`;
+        let used = ""; try { const e = await navigator.storage.estimate(); used = ` This app is using ${MB(e.usage)} on this phone.`; } catch (x) {}
+        const full = /quota|full|space|abort/i.test(String(err && (err.name + " " + err.message)));
+        let m = s.querySelector("#dwgErr"); if (!m) { m = document.createElement("div"); m.id = "dwgErr"; m.className = "notice"; m.style.margin = "10px 0"; btn.parentNode.before(m); }
+        m.innerHTML = full ? `<b>The phone's storage for this app is full.</b>${used} Back up old walks, then free space from each sheet's ⋯ menu (remove originals / remove walk from this phone), and try again.`
+          : `<b>Couldn't save the drawing:</b> ${esc((err && err.message) || String(err))}.${used}`;
+        return;
       }
       s.remove();
       Shared.schedule(p.id);
@@ -1909,6 +1922,7 @@
     catch (e) { $app.innerHTML = `<div class="empty" style="padding-top:80px"><div class="big">Can't load the app data</div>Check your connection and reload.</div>`; return; }
     if (!Store.ok) toast(Store.error || "On-device storage is unavailable — only sample projects will work.", 5000);
     window.addEventListener("hashchange", route);
+    window.addEventListener("unhandledrejection", (e) => { const m = (e.reason && (e.reason.message || String(e.reason))) || ""; if (m && !/Signing in|AbortError: The play|play\(\) request/i.test(m)) toast("Something didn't work: " + m, 6000); });
     let shownErr = "";
     Sync.on(() => {
       document.querySelectorAll(".sync-chip").forEach((c) => (c.outerHTML = syncLine()));
