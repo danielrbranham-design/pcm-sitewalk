@@ -24,20 +24,35 @@
     return out.sort((a, b) => a.t - b.t).map((f, i) => ({ ...f, seq: i }));
   }
 
-  /** Open a video file → {video, dur, w, h, close()} or a clear error. */
+  /** Open a video file → {video, dur, w, h, close()} or a clear error.
+      iPhone Safari won't decode any frames until a video has been "played", so it is played (muted, invisible) and paused. */
   function open(file) {
     return new Promise((res, rej) => {
       const v = document.createElement("video");
-      v.muted = true; v.playsInline = true; v.preload = "auto"; v.setAttribute("playsinline", "");
+      v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = "auto";
+      v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.setAttribute("webkit-playsinline", "");
+      v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1";
+      document.body.appendChild(v);
       const url = URL.createObjectURL(file);
-      const done = (fn, x) => { clearTimeout(to); v.onloadeddata = v.onerror = null; fn(x); };
-      const to = setTimeout(() => done(rej, new Error("The video didn't load. Try again, or open it on a laptop.")), 60000);
-      v.onerror = () => { URL.revokeObjectURL(url); done(rej, new Error("This device can't play that video format. Re-export it from Insta360 as MP4 (H.264 if offered, or 4K/5.7K), or use a laptop with Chrome or Safari.")); };
-      v.onloadeddata = () => {
-        if (!v.videoWidth || !isFinite(v.duration) || v.duration <= 0) { URL.revokeObjectURL(url); return done(rej, new Error("Couldn't read the video's length.")); }
-        done(res, { video: v, dur: v.duration, w: v.videoWidth, h: v.videoHeight, close() { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); } });
+      let settled = false;
+      const close = () => { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} v.remove(); URL.revokeObjectURL(url); };
+      const fail = (msg) => { if (settled) return; settled = true; clearTimeout(to); close(); rej(new Error(msg)); };
+      const ready = () => {
+        if (settled) return;
+        if (!v.videoWidth || !isFinite(v.duration) || v.duration <= 0) return fail("Couldn't read the video's size or length.");
+        settled = true; clearTimeout(to);
+        res({ video: v, dur: v.duration, w: v.videoWidth, h: v.videoHeight, close });
       };
-      v.src = url;
+      const to = setTimeout(() => fail(`The video didn't load (${v.readyState ? "it started but no picture came through" : "nothing came through"}). Try exporting at 4K, saving it to Files and picking it from there, or use a laptop.`), 60000);
+      v.onerror = () => fail(`This device can't play that video${v.error && v.error.code ? ` (error ${v.error.code})` : ""}. Re-export it from Insta360 as a 360° MP4 at 4K, or use a laptop with Chrome or Safari.`);
+      v.onloadedmetadata = async () => {
+        try { await v.play(); } catch (e) { /* some browsers refuse; seeking below still decodes a frame */ }
+        try { v.pause(); } catch (e) {}
+        if (v.readyState >= 2) return ready();
+        ["loadeddata", "canplay", "seeked"].forEach((ev) => v.addEventListener(ev, () => { if (v.readyState >= 2) ready(); }));
+        try { v.currentTime = Math.min(0.05, v.duration / 2); } catch (e) {}
+      };
+      v.src = url; v.load();
     });
   }
 
