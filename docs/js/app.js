@@ -838,8 +838,9 @@
         <p class="card-meta" style="margin-top:10px">Works on a phone or a laptop. The photos are made right here — the video itself isn't uploaded.</p></div>`;
     document.getElementById("vpick").onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-      box.innerHTML = `<div class="card" style="padding:16px"><b>Opening ${esc(f.name)} (${MB(f.size)})…</b><div class="progress"><i style="width:30%"></i></div></div>`;
-      try { lineUp(await VideoWalk.open(f), f); }
+      box.innerHTML = `<div class="card" style="padding:16px"><b>Opening ${esc(f.name)} (${MB(f.size)})…</b><div class="vi-peek" id="vHost" style="margin-top:10px"></div>
+        <p class="card-meta" style="margin-top:8px">If it doesn't start in a few seconds, tap the button on the video.</p></div>`;
+      try { lineUp(await VideoWalk.open(f, box.querySelector("#vHost")), f); }
       catch (err) { box.innerHTML = `<div class="notice"><b>Couldn't open the video.</b> ${esc(err.message || err)}</div><button class="btn" style="margin-top:10px" id="vAgain">Pick another video</button>`; box.querySelector("#vAgain").onclick = () => videoImportPage(ctx, walk); }
     };
     function lineUp(src, file) {
@@ -852,7 +853,7 @@
       box.innerHTML = `${warn}<div class="card" style="padding:16px">
           <b>Line it up</b>
           <p class="card-meta" style="margin:4px 0 10px">Video ${mmss(src.dur)} · walk ${mmss(real)} · ${speed}. This should show the spot where you tapped <b id="vLbl"></b>:</p>
-          <div class="vi-peek"><img id="vImg" alt="Video frame"><span class="vi-load" id="vLoad">Loading frame…</span></div>
+          <div class="vi-peek" id="vPeek"><span class="vi-load" id="vLoad">Loading frame…</span></div>
           <div class="chips vi-dots">${taps.map((t, k) => `<button class="chip" data-k="${k}" aria-pressed="${k === 0}">${esc(label(t.pointId))}</button>`).join("")}</div>
           <div class="vi-nudge"><button class="btn sm" data-n="-5">−5 s</button><button class="btn sm" data-n="-1">−1 s</button><span id="vOff">on time</span><button class="btn sm" data-n="1">+1 s</button><button class="btn sm" data-n="5">+5 s</button></div>
           <p class="card-meta" style="margin-top:6px">If it shows a spot you hadn't reached yet, tap −. If you'd already walked past it, tap +. Most walks need no nudge.</p>
@@ -862,7 +863,8 @@
           <p class="card-meta" id="vEst"></p>
           <button class="btn primary big-btn" id="vGo">${I.check} Make the photos</button>
           <p class="card-meta" style="margin-top:8px">Keep this screen open while it works.</p></div>`;
-      const img = box.querySelector("#vImg"), load = box.querySelector("#vLoad");
+      const load = box.querySelector("#vLoad");
+      box.querySelector("#vPeek").prepend(src.video); // the video itself is the preview (iPhone only reads videos that are on screen)
       const est = () => {
         const n = VideoWalk.plan(allTaps, rec, posOf, every || 1e9).length;
         box.querySelector("#vEst").textContent = `${taps.length} dot photo${taps.length === 1 ? "" : "s"}${every ? ` + about ${n - taps.length} along the route` : ""} · about ${MB(taps.length * 1.6e6 + (n - taps.length) * 0.7e6)} on this phone.`;
@@ -871,7 +873,7 @@
         const my = ++tok; load.hidden = false;
         box.querySelector("#vLbl").textContent = label(taps[check].pointId);
         box.querySelector("#vOff").textContent = offset ? `${offset > 0 ? "+" : "−"}${Math.abs(offset)} s` : "on time";
-        try { const url = await VideoWalk.peek(src, VideoWalk.videoTime(taps[check].t, rec, scale, offset), 1024); if (my === tok) { img.src = url; load.hidden = true; } }
+        try { await VideoWalk.show(src, VideoWalk.videoTime(taps[check].t, rec, scale, offset)); if (my === tok) load.hidden = true; }
         catch (err) { if (my === tok) load.textContent = err.message || "Couldn't read that frame"; }
       };
       box.querySelectorAll(".vi-dots .chip").forEach((b) => (b.onclick = () => { check = +b.dataset.k; box.querySelectorAll(".vi-dots .chip").forEach((x) => x.setAttribute("aria-pressed", x === b)); show(); }));
@@ -884,9 +886,10 @@
       const frames = VideoWalk.plan(allTaps, rec, posOf, every || 1e9);
       let stop = false, lock = null;
       try { if ("wakeLock" in navigator) lock = await navigator.wakeLock.request("screen"); } catch (e) {}
-      box.innerHTML = `<div class="card" style="padding:16px"><b id="xMsg">Making photos…</b><div class="progress"><i id="xBar"></i></div>
+      box.innerHTML = `<div class="card" style="padding:16px"><b id="xMsg">Making photos…</b><div class="vi-peek" id="xPeek" style="margin:10px 0"></div><div class="progress"><i id="xBar"></i></div>
         <p class="card-meta" style="margin-top:8px">Keep this screen open. ${frames.length} photos from the video.</p><button class="btn" id="xStop" style="margin-top:8px">Cancel</button></div>`;
       const msg = box.querySelector("#xMsg"), bar = box.querySelector("#xBar").style;
+      box.querySelector("#xPeek").appendChild(src.video);
       box.querySelector("#xStop").onclick = () => { stop = true; };
       const made = [];
       try {

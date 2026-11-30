@@ -25,36 +25,40 @@
   }
 
   /** Open a video file → {video, dur, w, h, close()} or a clear error.
-      iPhone Safari won't decode any frames until a video has been "played", so it is played (muted, invisible) and paused. */
-  function open(file) {
+      host: an on-screen element the video is shown in. iPhone Safari only loads a (muted) video that is visible and has been
+      asked to play; if it still won't start, a "Tap to load" button appears (a tap always counts as permission). */
+  function open(file, host) {
     return new Promise((res, rej) => {
       const v = document.createElement("video");
       v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = "auto"; v.autoplay = true;
       v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.setAttribute("webkit-playsinline", ""); v.setAttribute("autoplay", "");
-      v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1";
-      document.body.appendChild(v);
+      v.className = "vi-video";
+      const tap = document.createElement("button");
+      tap.type = "button"; tap.className = "btn primary vi-tap"; tap.textContent = "▶ Tap to load the video"; tap.hidden = true;
+      host.appendChild(v); host.appendChild(tap);
       const url = URL.createObjectURL(file);
       let settled = false;
-      const close = () => { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} v.remove(); URL.revokeObjectURL(url); };
-      const fail = (msg) => { if (settled) return; settled = true; clearTimeout(to); close(); rej(new Error(msg)); };
+      const close = () => { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} v.remove(); tap.remove(); URL.revokeObjectURL(url); };
+      const diag = () => `Details: ${file.type || "no type"} · ${(file.size / 1e6).toFixed(0)} MB · plays: ${v.canPlayType(file.type || "video/mp4") || "no"} · state ${v.readyState}/${v.networkState}${v.error ? ` · error ${v.error.code}${v.error.message ? " " + v.error.message : ""}` : ""}${v.videoWidth ? ` · ${v.videoWidth}×${v.videoHeight}` : ""}`;
+      const fail = (msg) => { if (settled) return; settled = true; clearTimeout(to); clearTimeout(tt); const d = diag(); close(); rej(new Error(`${msg} (${d})`)); };
       const ready = () => {
         if (settled) return;
         if (!v.videoWidth || !isFinite(v.duration) || v.duration <= 0) return fail("Couldn't read the video's size or length.");
-        settled = true; clearTimeout(to);
+        settled = true; clearTimeout(to); clearTimeout(tt); tap.remove();
         res({ video: v, dur: v.duration, w: v.videoWidth, h: v.videoHeight, close });
       };
-      const to = setTimeout(() => fail(`The video didn't load (${v.readyState ? "it started but no picture came through" : "nothing came through"}). Try exporting at 4K, saving it to Files and picking it from there, or use a laptop.`), 60000);
-      v.onerror = () => fail(`This device can't play that video${v.error && v.error.code ? ` (error ${v.error.code})` : ""}. Re-export it from Insta360 as a 360° MP4 at 4K, or use a laptop with Chrome or Safari.`);
-      v.onloadedmetadata = async () => {
-        try { v.pause(); } catch (e) {}
+      const tt = setTimeout(() => { if (!settled && v.readyState < 2) tap.hidden = false; }, 2500);
+      tap.onclick = () => { tap.hidden = true; const p = v.play(); if (p && p.catch) p.catch(() => { tap.hidden = false; }); };
+      const to = setTimeout(() => fail(`The video didn't load (${v.readyState ? "it started but no picture came through" : "nothing came through"}). Use a laptop for this one, and send Claude this message`), 60000);
+      v.onerror = () => fail("This device can't play that video. Re-export it as a 360° MP4 at a lower resolution if offered, or use a laptop with Chrome or Safari");
+      v.onloadedmetadata = () => {
         if (v.readyState >= 2) return ready();
-        ["loadeddata", "canplay", "seeked"].forEach((ev) => v.addEventListener(ev, () => { if (v.readyState >= 2) ready(); }));
+        ["loadeddata", "canplay", "seeked", "playing"].forEach((ev) => v.addEventListener(ev, () => { if (v.readyState >= 2) { try { v.pause(); } catch (e) {} ready(); } }));
         try { v.currentTime = Math.min(0.05, v.duration / 2); } catch (e) {}
       };
+      v.addEventListener("playing", () => { if (v.readyState >= 2) try { v.pause(); } catch (e) {} });
       v.src = url; v.load();
-      // iPhone Safari loads nothing — not even the length — until the video is asked to play (muted, so it's allowed)
       const p = v.play(); if (p && p.catch) p.catch(() => {});
-      v.addEventListener("playing", () => { if (!settled) try { v.pause(); } catch (e) {} }, { once: true });
     });
   }
 
@@ -98,5 +102,8 @@
   /** real walk time t (ms) → video time (s). scale = real seconds per video second, offset = real seconds nudge. */
   const videoTime = (t, rec, scale, offset) => ((t - rec.start) / 1000 + (offset || 0)) / scale;
 
-  window.VideoWalk = { plan, open, grab, peek, videoTime };
+  /** Show the frame at video time vt in the (on-screen) video element. */
+  async function show(src, vt) { await seek(src.video, clamp(vt, 0, Math.max(0, src.dur - 0.04))); await nextFrame(src.video); }
+
+  window.VideoWalk = { plan, open, grab, peek, show, videoTime };
 })();

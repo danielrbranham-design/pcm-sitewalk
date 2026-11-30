@@ -518,3 +518,6 @@ code { font-family: var(--font-mono); font-size: 12.5px; background: var(--surfa
 .vi-nudge { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
 .vi-nudge span { min-width: 70px; text-align: center; font-weight: 800; }
 .vi-load[hidden] { display: none; }
+.vi-peek .vi-video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.vi-tap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
+.vi-tap[hidden] { display: none; }
