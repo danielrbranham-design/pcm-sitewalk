@@ -30,6 +30,22 @@ When starting a walk, choose **iPhone photos** instead of **360 camera**. At eac
 - **360 walks** also have an **"Add a phone photo here"** button for close-ups. These don't add a tap, so time matching for the 360 photos isn't affected. When the 360s are imported, the phone photos are kept, and the 360 view gets a **Photos** button.
 - Trade-off: you only see what you pointed the phone at. For full above-ceiling coverage, the 360 camera is still better.
 
+### 360 video walks (X4 timelapse)
+
+One video per walk instead of exporting photos one at a time, and no dependence on camera timestamps.
+1. **Start walk → 360 video.** Press record on the X4, then tap **● Camera is recording** right away.
+2. **Walk.** Tap **I'm at L1-07** as you pass each dot. No need to stop.
+3. **End walk.** Press stop on the camera, then tap **Camera stopped — end walk**.
+4. **Import video.** Export the timelapse from the Insta360 app as a **360° video (MP4)**. Don't trim it; on a phone use **4K or 5.7K**. Then pick it.
+5. **Line it up.**
+   - The app works out the timelapse speed itself: real walk time ÷ video length.
+   - It shows the frame at the first dot. Nudge −/+ seconds if it's off (most walks need none), and you can check any other dot.
+6. **Make the photos.** A 360 photo at every dot, plus frames every 2, 3 or 5 seconds of walking along the route (or none). The route frames sit on straight lines between the dots and show as small dots on the plan.
+   - In the viewer, **‹ ›** steps through the walk frame by frame.
+   - Frames are made on the device (phone or laptop). The video itself isn't stored or uploaded.
+
+Tested with a generated video whose color encodes time: every dot frame came from the exact expected moment. **Not yet tested:** real X4 exports, and how fast iPhone Safari pulls frames from 5.7K/8K 360 video. A laptop is the fallback for big files.
+
 ### Full-size originals and backing up (the OneDrive workflow)
 
 **Viewing copies only, by default.** Every photo is stored as a **viewing copy** (4096 px for 360s, 2560 px for phone photos, plus a small preview). That keeps phones and OneDrive small: about 100–150 MB per X4 walk instead of 1–1.5 GB.
@@ -221,6 +237,7 @@ node e2e_backup.js http://localhost:8771/ <outdir>          # originals + OneDri
 node test_zipblob.js                                        # walk files with 300 MB entries
 node e2e_onedrive.js http://localhost:8771/ <outdir>        # OneDrive upload + job folder vs a fake Microsoft Graph (33 checks)
 node e2e_team.js http://localhost:8771/ <outdir>            # two/three people sharing one job setup (31 checks)
+node e2e_video.js http://localhost:8771/ <outdir>           # 360 video walks: line-up, dot + route frames, viewer, walk file (22 checks)
 ```
 
 **Results (headless Chromium):**

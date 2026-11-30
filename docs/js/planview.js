@@ -35,7 +35,7 @@
       this.el.appendChild(this.loadingEl);
       container.appendChild(this.el);
       this.s = 0.1; this.tx = 0; this.ty = 0;
-      this.pins = []; this.route = []; this.selected = null; this.markers = []; this.lines = [];
+      this.pins = []; this.route = []; this.selected = null; this.markers = []; this.lines = []; this.trail = [];
       this.pointers = new Map();
       this._raf = 0;
       if (this.o.interactive) this._bind();
@@ -122,6 +122,8 @@
     setSelected(sel) { this.selected = sel; this._schedule(); } // {x,y,yaw,hfov,color}
     setMarkers(m) { this.markers = m || []; this._schedule(); }
     setLines(l) { this.lines = l || []; this._schedule(); }
+    /** Video-walk frames between dots: [{id,x,y,on}] — small tappable dots along the route. */
+    setTrail(t) { this.trail = t || []; this._schedule(); }
 
     clusters() {
       const out = [];
@@ -150,6 +152,12 @@
       for (const l of this.lines) {
         const a = this.toScreen(l[0], l[1]), b = this.toScreen(l[2], l[3]);
         html += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${l[4]}" stroke-width="3" stroke-dasharray="6 5"/>`;
+      }
+      // video trail (under pins)
+      for (const t of this.trail) {
+        const [tx, ty] = this.toScreen(t.x, t.y);
+        if (tx < -10 || ty < -10 || tx > w + 10 || ty > h + 10) continue;
+        html += `<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="${t.on ? 7 : 4.5}" fill="${t.on ? "#f26b1d" : "#0e4b8d"}" stroke="#fff" stroke-width="${t.on ? 2.5 : 1.5}"/>`;
       }
       // cone (under pins)
       const sel = this.selected;
@@ -206,6 +214,11 @@
       for (const c of this._clusters || []) {
         const d = Math.hypot(c.sx - sx, c.sy - sy);
         if (d < bd) { bd = d; best = c; }
+      }
+      if (!best && this.trail.length) { // trail dots are smaller: tap within 16 px
+        let tb = null, td = 16;
+        for (const t of this.trail) { const [tx, ty] = this.toScreen(t.x, t.y); const d = Math.hypot(tx - sx, ty - sy); if (d < td) { td = d; tb = t; } }
+        if (tb) best = { sx, sy, items: [{ ...tb, trail: true }] };
       }
       return best;
     }

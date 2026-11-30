@@ -26,7 +26,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const sheetUrl = `${base}#/p/${ids.pid}/s/${ids.sid}`;
   await p.goto(sheetUrl); await tap("#startWalk");
   await p.waitForSelector(".mode-opt"); await p.waitForTimeout(500); await shot("01-mode-chooser");
-  ok((await p.$$(".mode-opt")).length === 2, "walk start asks: 360 camera or iPhone photos");
+  ok((await p.$$(".mode-opt")).length === 3, "walk start asks: 360 camera, 360 video or iPhone photos");
   await p.waitForTimeout(450); await tap('[data-m="photo"]'); await p.waitForSelector("#here");
   ok((await p.textContent("#here")).includes("Take photo at L1-01"), "big button: Take photo at L1-01");
   ok((await p.getAttribute("#cam", "capture")) === "environment", "button opens the rear camera (capture=environment)");

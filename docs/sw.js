@@ -5,7 +5,7 @@ const V = self.APP_CONFIG.version;
 const SHELL = "pcm-shell-" + V;
 const PANOS = "pcm-panos"; // kept across versions (large)
 const SHELL_FILES = [
-  "./", "index.html", "theme.css", "config.js", "css/app.css", "js/app.js", "js/planview.js", "js/pano.js", "js/exif.js", "js/match.js", "js/zip.js", "js/store.js", "js/sync.js", "js/imageio.js", "js/ms.js", "js/shared.js",
+  "./", "index.html", "theme.css", "config.js", "css/app.css", "js/app.js", "js/planview.js", "js/pano.js", "js/exif.js", "js/match.js", "js/zip.js", "js/store.js", "js/sync.js", "js/imageio.js", "js/video.js", "js/ms.js", "js/shared.js",
   "vendor/pannellum/pannellum.js", "vendor/pannellum/pannellum.css", "manifest.webmanifest",
   "brand/pcm-mark-256.png", "brand/pcm-logo.png", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png",
   "data/projects.json"

@@ -1,0 +1,98 @@
+// Video walks: record taps on the phone → pick the 360 video → frames at dots + along the route.
+// The test video's color encodes time (red = 255 * t / 20 s), so frame timing can be checked exactly.
+// usage: node e2e_video.js <baseUrl> <outDir>
+const { chromium } = require("playwright");
+const path = require("path"), assert = require("assert");
+const [base, OUT] = [process.argv[2], process.argv[3]];
+const VID = path.join(__dirname, "testset", "walkvideo.webm");
+let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; };
+(async () => {
+  const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true });
+  const p = await ctx.newPage(); const errs = [];
+  p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/404/.test(m.text())) errs.push(m.text()); });
+  const tap = async (sel, pg) => { const el = await (pg || p).waitForSelector(sel, { state: "visible" }); await el.tap(); };
+  const ev = (fn, a) => p.evaluate(fn, a);
+  console.log("\n=== Video walk ===");
+  await p.goto(base); await p.waitForSelector("#newProj");
+  const ids = await ev(async () => {
+    const img = await (await fetch("data/m102/plan-md.jpg")).blob(), th = await (await fetch("data/m102/thumb.jpg")).blob();
+    const pr = await Store.saveProject({ id: Store.uid(), name: "Video test", short: "Video test", address: "", job: "999", gc: "" });
+    const pts = [0, 1, 2, 3].map((i) => ({ id: "v" + i, label: "L1-0" + (i + 1), x: 400 + i * 500, y: 600 + (i % 2) * 300 }));
+    const s = await Store.saveSheet({ id: Store.uid(), projectId: pr.id, number: "M-101", name: "Level 1", prefix: "L1", w: 2400, h: 1600, mdW: 2400, planBlob: img, planMdBlob: img, thumbBlob: th, points: pts, heading: { mode: "travel", offset: 0 } });
+    return { pid: pr.id, sid: s.id };
+  });
+  const sheetUrl = `${base}#/p/${ids.pid}/s/${ids.sid}`;
+  // --- field part, through the UI
+  await p.goto(sheetUrl); await tap("#startWalk"); await p.waitForSelector(".mode-opt"); await p.waitForTimeout(450);
+  ok((await p.textContent('[data-m="video"]')).includes("360 video"), "walk chooser offers “360 video (X4 timelapse)”");
+  await tap('[data-m="video"]'); await p.waitForSelector("#here"); await p.waitForTimeout(400);
+  ok((await p.textContent("#here")).includes("Camera is recording"), "first step: “● Camera is recording” (press record, then tap)");
+  await tap("#here"); await p.waitForTimeout(300);
+  ok((await p.textContent("#here")).includes("I'm at L1-01") && (await p.textContent("#last")).includes("Recording since"), "then: “I'm at L1-01 — tap as you pass it”");
+  await tap("#here"); await p.waitForTimeout(200); await tap("#here"); await p.waitForTimeout(200);
+  await tap("#end"); await p.waitForSelector('[data-v="1"]');
+  ok((await p.textContent(".sheet")).includes("Press STOP on the camera"), "End: “Press STOP on the camera, then tap…”");
+  await p.waitForTimeout(450); await tap('[data-v="1"]'); await p.waitForSelector("#vpick", { state: "attached" });
+  const wid = p.url().split("/import/")[1];
+  ok((await p.textContent("h1")).includes("Import video"), "ending goes straight to “Import video”");
+  const w0 = await ev(async (w) => await Store.walk(w), wid);
+  ok(w0.rec && w0.rec.start && w0.rec.end > w0.rec.start && w0.taps.length === 2, "walk saved recording start/stop + 2 dot taps");
+  // make the timeline known: walked 200 s, video is 20 s → timelapse ×10; dots at 20, 60, 100, 140 s
+  await ev(async (w) => { const x = await Store.walk(w); const T = 1764500000000; await Store.saveWalk({ ...x, rec: { start: T, end: T + 200000 }, taps: [20, 60, 100, 140].map((s, i) => ({ pointId: "v" + i, t: T + s * 1000 })) }); }, wid);
+  await p.reload(); await p.waitForSelector("#vpick", { state: "attached" });
+  await p.setInputFiles("#vpick", VID);
+  await p.waitForSelector("#vGo"); await p.waitForFunction(() => document.getElementById("vLoad").hidden, null, { timeout: 20000 });
+  await p.screenshot({ path: `${OUT}/vid-01-line-up.png` });
+  const card = await p.textContent("#imp");
+  ok(/each second of video covers about 10 s of walking/.test(card), "worked out the timelapse speed by itself (×10) — no settings to enter");
+  ok((await p.textContent("#vLbl")) === "L1-01" && (await p.getAttribute("#vImg", "src")).startsWith("data:image"), "shows the video frame at the first dot to check it lines up");
+  ok(/4 dot photos \+ about \d+ along the route/.test(await p.textContent("#vEst")), "estimate: " + (await p.textContent("#vEst")));
+  await tap('[data-n="5"]'); await p.waitForTimeout(300); await tap('[data-n="-1"]'); await p.waitForTimeout(300); await tap('[data-n="-1"]'); await p.waitForTimeout(300);
+  ok((await p.textContent("#vOff")).includes("+3 s"), "nudge buttons shift it (+3 s)");
+  await tap(".vi-dots .chip:nth-child(3)"); await p.waitForTimeout(500);
+  ok((await p.textContent("#vLbl")) === "L1-03", "can check any dot (tapped L1-03)");
+  await tap("#vGo");
+  await p.waitForFunction(() => /\?w=/.test(location.hash), null, { timeout: 60000 }); await p.waitForTimeout(800);
+  await p.screenshot({ path: `${OUT}/vid-02-plan.png` });
+  // what was made
+  const res = await ev(async (w) => {
+    const list = await Store.rawShots(w);
+    const red = async (b) => { const bm = await createImageBitmap(b); const c = new OffscreenCanvas(8, 8); const g = c.getContext("2d"); g.drawImage(bm, bm.width / 2 - 4, bm.height / 2 - 4, 8, 8, 0, 0, 8, 8); return g.getImageData(4, 4, 1, 1).data[0]; };
+    const dots = list.filter((s) => s.kind === "360").sort((a, b) => a.takenAt - b.takenAt), trail = list.filter((s) => s.kind === "trail").sort((a, b) => a.takenAt - b.takenAt);
+    return { nd: dots.length, nt: trail.length, w: dots[0].w, h: dots[0].h, dotRed: await Promise.all(dots.map((d) => red(d.blob))), dotPts: dots.map((d) => d.pointId),
+      t0: trail[0] && { x: trail[0].x, y: trail[0].y, red: await red(trail[0].blob), at: trail[0].takenAt }, video: (await Store.walk(w)).video, backup: !!(await Store.walk(w)).exportedAt };
+  }, wid);
+  ok(res.nd === 4 && res.dotPts.join() === "v0,v1,v2,v3", "a 360 photo at each of the 4 dots");
+  ok(res.nt >= 36 && res.nt <= 42, `${res.nt} frames along the route between dots (every 3 s of walking)`);
+  ok(res.w === 2048 && res.h === 1024, "frames are 360 (2:1) viewing copies");
+  // L1-01 tapped at 20 s real, nudged +3 s → 23 s real ÷ 10 = 2.3 s of video → red ≈ 255 × 2.3 / 20 ≈ 29
+  const exp = [23, 63, 103, 143].map((s) => 255 * (s / 10) / 20);
+  ok(res.dotRed.every((r, i) => Math.abs(r - exp[i]) <= 6), `each dot's frame is from the right moment (red ${res.dotRed.join(", ")} vs expected ${exp.map(Math.round).join(", ")})`);
+  ok(res.t0.x > 400 && res.t0.x < 900 && Math.abs(res.t0.red - 255 * ((res.t0.at - 1764500000000) / 1000 + 3) / 10 / 20) <= 6, "route frames sit between the dots on the plan and match their moment in the video");
+  ok(res.video && res.video.scale === 10 && res.video.offset === 3, "walk remembers the video, speed and nudge");
+  ok((await p.textContent("#hint")).includes("video frames along the route"), "plan: “+ N video frames along the route (small dots)”");
+  // viewer: step through the walk frame by frame
+  const trailId = await ev(async (w) => (await Store.rawShots(w)).filter((s) => s.kind === "trail").sort((a, b) => a.takenAt - b.takenAt)[0].id, wid);
+  await p.goto(`${sheetUrl}/v/${wid}/t~${trailId}`); await p.waitForSelector(".v-title"); await p.waitForTimeout(800);
+  await p.screenshot({ path: `${OUT}/vid-03-viewer.png` });
+  const title = await p.textContent(".v-title .t1");
+  ok(title.includes("L1-01 → L1-02") && /^2 \/ \d+/.test((await p.textContent(".count")).trim()), `between-dots frame: “${title.trim()}”, frame 2 of the walk`);
+  await tap("#next"); await p.waitForTimeout(500);
+  ok(p.url().includes("/t~") && !p.url().includes(trailId), "› steps forward to the next frame");
+  await tap("#prev"); await p.waitForTimeout(300); await tap("#prev"); await p.waitForTimeout(500);
+  ok(p.url().endsWith(`/v/${wid}/v0`), "‹ steps back onto the L1-01 dot photo");
+  // walk file round trip keeps the route frames
+  await p.goto(`${sheetUrl}?w=${wid}&backup=1`); await p.waitForSelector("#bkGo"); await p.waitForTimeout(450);
+  const [dl] = await Promise.all([p.waitForEvent("download"), tap("#bkGo")]);
+  const zp = path.join(OUT, "video-walk.zip"); await dl.saveAs(zp);
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const q = await ctx2.newPage(); q.on("pageerror", (e) => errs.push(e.message));
+  await q.goto(base); await q.waitForSelector("#openWalk"); await tap("#openWalk", q); await q.setInputFiles("#wfPick", zp);
+  await q.waitForFunction(() => /\?w=/.test(location.hash), null, { timeout: 30000 }); await q.waitForTimeout(500);
+  const r2 = await q.evaluate(async (w) => { const l = await Store.rawShots(w); const t = l.filter((s) => s.kind === "trail"); return { nd: l.filter((s) => s.kind === "360").length, nt: t.length, xy: t.every((s) => s.x != null && s.y != null), rec: !!(await Store.walk(w)).rec }; }, wid);
+  ok(r2.nd === 4 && r2.nt === res.nt && r2.xy && r2.rec, "walk file → another phone: dot photos + route frames + positions all restored");
+  await browser.close();
+  console.log(errs.length ? "ERRORS:\n" + errs.join("\n") : `\n${n} checks passed, no page errors`);
+  if (errs.length) process.exit(1);
+})().catch((e) => { console.error("FAILED:", e.message); process.exit(1); });

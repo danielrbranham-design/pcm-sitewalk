@@ -9,7 +9,7 @@ text/IDs in `docs/config.js`. Libraries are vendored in `docs/vendor/` (Pannellu
 README.md explains the field workflow and the design decisions in detail.
 
 - `app.js` screens/router · `store.js` IndexedDB · `ms.js` Microsoft sign-in + Graph (OneDrive) · `shared.js` team job setup
-  in the job folder (`SiteWalk 360/_setup/project.json`) · `match.js`/`exif.js` photo↔point matching · `zip.js` walk files
+  in the job folder (`SiteWalk 360/_setup/project.json`) · `match.js`/`exif.js` photo↔point matching · `zip.js` walk files · `video.js` video walks (frames from X4 timelapse)
 - Microsoft: Entra app "PCM SiteWalk 360" (SPA, single tenant, delegated User.Read + Files.ReadWrite.All). IDs in config.js (not secrets).
 
 ## Every change
@@ -17,7 +17,7 @@ README.md explains the field workflow and the design decisions in detail.
 2. If you add a JS/CSS file, add it to `docs/index.html` and the precache list in `docs/sw.js`.
 3. Test (from `tools/`): `node devserver.mjs 8771 --no-api &` then
    `node e2e.js http://localhost:8771/ <out> 390 844`, `node e2e_photo.js … 390 844`, `node e2e_backup.js …`,
-   `node e2e_onedrive.js …`, `node e2e_team.js …`, `node e2e_artifact.js …`, `node test_match.js`.
+   `node e2e_onedrive.js …`, `node e2e_team.js …`, `node e2e_video.js …`, `node e2e_artifact.js …`, `node test_match.js`.
    OneDrive tests use a fake Microsoft Graph — real tenant behavior can still differ.
 4. Push to `main`. Tell Daniel to close and reopen the app; About shows the version.
 

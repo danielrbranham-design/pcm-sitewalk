@@ -69,6 +69,7 @@
   function nShot(s) {
     if (s.sample) return s;
     return { id: s.id, walkId: s.walkId, pointId: s.pointId, takenAt: s.takenAt, name: s.name, align: s.align == null ? null : s.align, kind: s.kind || "360", w: s.w, h: s.h,
+      x: s.x, y: s.y, seq: s.seq, src: s.src, // video walks: trail frames have a plan position instead of a dot
       hasOriginal: !!(s.originalBlob || (s.remote && s.remote.orig)), originalName: s.originalName, originalSize: s.originalSize,
       originalUrl: blobUrl("orig-" + s.id, s.originalBlob, s.remote && s.remote.orig),
       url: blobUrl("shot-" + s.id, s.blob, s.remote && s.remote.full), previewUrl: blobUrl("prev-" + s.id, s.previewBlob, s.remote && s.remote.prev), sample: false };
