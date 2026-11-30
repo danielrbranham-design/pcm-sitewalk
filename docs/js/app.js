@@ -1858,7 +1858,8 @@
     shell(`
       <div class="about-logo" role="img" aria-label="${esc(CFG.companyName)} logo"></div>
       <h1 class="page-title" style="text-align:center">${esc(CFG.productName)}</h1>
-      <p class="page-sub" style="text-align:center">Version ${esc(CFG.version)}</p>
+      <p class="page-sub" style="text-align:center">Version ${esc(CFG.version)} · <button class="linkish" id="updBtn">Check for updates</button></p>
+      ${!EMBEDDED && (navigator.standalone || matchMedia("(display-mode: standalone)").matches) ? `<p class="card-meta" style="text-align:center;margin-top:-6px">Don't delete the Home Screen icon to update — that erases the walks saved on this phone.</p>` : ""}
       <div class="notice"><b>${esc(CFG.prototypeLabel)}.</b> The sample projects, drawings and photos are fictional. Your own projects are real data${Sync.transport === "artifact" ? ", saved online with this app" : Sync.enabled ? " stored on this device and synced to your team's server" : " stored on this device"}.</div>
       <div class="prose">
         <h3>Where your data lives</h3>
@@ -1879,6 +1880,17 @@
       </div>`, { back: "#/" });
     const sn = document.getElementById("syncNow"); if (sn) sn.onclick = async () => { await Sync.pull().catch(() => {}); await Sync.flush(); aboutPage(); };
     msWire();
+    document.getElementById("updBtn").onclick = async (e) => {
+      const b = e.target; b.disabled = true; b.textContent = "Checking…";
+      try {
+        const txt = await (await fetch("config.js?check=" + Date.now(), { cache: "no-store" })).text();
+        const latest = (/version:\s*"([^"]+)"/.exec(txt) || [])[1];
+        const reg = navigator.serviceWorker && (await navigator.serviceWorker.getRegistration());
+        if (reg) await reg.update().catch(() => {});
+        if (latest && latest !== CFG.version) { b.textContent = `Updating to ${latest}…`; setTimeout(() => location.reload(), 800); }
+        else { b.disabled = false; b.textContent = "Check for updates"; toast(latest ? `You have the latest version (${latest})` : "Couldn't check — no signal?"); }
+      } catch (err) { b.disabled = false; b.textContent = "Check for updates"; toast("Couldn't check — no signal?"); }
+    };
     document.getElementById("keepOrig").onchange = (e) => { Store.setKeepOriginals(e.target.checked); toast(e.target.checked ? "Full-size originals will be kept" : "New photos won't keep full-size originals"); };
     document.getElementById("wipe").onclick = async () => { if (await ask("Delete all your projects from this device?", "Delete everything", true, "Sample projects stay. Synced copies on the team server are not affected.")) { await Store.clearAll(); toast("Local data deleted"); go("#/"); } };
   }
@@ -1950,7 +1962,11 @@
         if (/\/(walk|import|edit)\//.test(h + "/") || document.querySelector(".scrim")) { toast("App updated — it'll switch to the new version next time you open it.", 4000); return; }
         reloaded = true; location.reload();
       });
-      navigator.serviceWorker.register("sw.js").then((r) => r.update().catch(() => {})).catch(() => {});
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => {
+        r.update().catch(() => {});
+        // Home Screen apps are often resumed, not reopened: check for updates whenever it comes back to the front
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") r.update().catch(() => {}); });
+      }).catch(() => {});
     }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }

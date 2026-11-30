@@ -1,4 +1,5 @@
-/* Service worker: app shell + drawings + previews precached; full-res 360s cached on first view
+/* Service worker (v3): app files are fetched fresh whenever there's signal, so updates arrive the next time the app opens;
+   the saved copy is used offline or when the network is slow. Drawings + previews precached; full-res 360s cached on first view
    (or all at once via "Save for offline" on a project). */
 importScripts("config.js");
 const V = self.APP_CONFIG.version;
@@ -13,7 +14,7 @@ const SHELL_FILES = [
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(SHELL);
-    await c.addAll(SHELL_FILES);
+    await c.addAll(SHELL_FILES.map((u) => new Request(u, { cache: "reload" }))); // never store stale copies
     // derive drawings + previews from the data file
     const data = await (await fetch("data/projects.json")).json();
     const extra = [];
@@ -21,7 +22,7 @@ self.addEventListener("install", (e) => {
     for (const w of data.walks) for (const sh of w.shots) extra.push(sh.preview);
     // PDF reader is only needed for "Try with your own"; cache it too so it works offline
     extra.push("vendor/pdfjs/pdf.min.js", "vendor/pdfjs/pdf.worker.min.js", "vendor/msal/msal-browser.min.js");
-    for (let i = 0; i < extra.length; i += 12) await c.addAll(extra.slice(i, i + 12));
+    for (let i = 0; i < extra.length; i += 12) await c.addAll(extra.slice(i, i + 12).map((u) => new Request(u, { cache: "reload" })));
     self.skipWaiting();
   })());
 });
@@ -44,7 +45,7 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (req.mode === "navigate") {
-    e.respondWith(fetch(req).catch(() => caches.match("index.html")));
+    e.respondWith(fetch(req, { cache: "no-cache" }).catch(() => caches.match("index.html")));
     return;
   }
   const isPano = /\/data\/.+\/p\d\d\.jpg$/.test(url.pathname);
@@ -64,8 +65,17 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req).then((res) => { const cl = res.clone(); caches.open(SHELL).then((c) => c.put(req, cl)); return res; }).catch(() => caches.match(req)));
     return;
   }
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-    if (res.ok && res.type === "basic") { const cl = res.clone(); caches.open(SHELL).then((c) => c.put(req, cl)); }
-    return res;
-  })));
+  // app files: network first (checked against the server so updates show up), saved copy if offline or slower than 4 s
+  e.respondWith((async () => {
+    const net = fetch(req, { cache: "no-cache" }).then((res) => {
+      if (res.ok && res.type === "basic") { const cl = res.clone(); caches.open(SHELL).then((c) => c.put(req, cl)); }
+      return res;
+    });
+    try { return await Promise.race([net, new Promise((_, rej) => setTimeout(() => rej(new Error("slow")), 4000))]); }
+    catch (err) {
+      const hit = await caches.match(req, { ignoreSearch: true });
+      if (hit) { net.catch(() => {}); return hit; }
+      return net;
+    }
+  })());
 });
