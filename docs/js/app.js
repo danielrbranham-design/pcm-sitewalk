@@ -809,7 +809,8 @@
     const at = walk.pointsAt ? new Map(walk.pointsAt.map((q) => [q.id, q])) : null;
     const posOf = (id) => { const p = (at && at.get(id)) || pts.find((q) => q.id === id); return p ? { x: p.x, y: p.y } : null; };
     const label = (id) => (pts.find((q) => q.id === id) || {}).label || "?";
-    const taps = Match.effectiveTaps(walk.taps).filter((t) => posOf(t.pointId));
+    const allTaps = walk.taps.filter((t) => posOf(t.pointId)).sort((a, b) => a.t - b.t); // every pass is a checkpoint (in and back out a door)
+    const taps = Match.effectiveTaps(allTaps);
     const rec = walk.rec || {};
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
     shell(`<h1 class="page-title">Import video</h1>
@@ -850,7 +851,7 @@
           <p class="card-meta" style="margin-top:8px">Keep this screen open while it works.</p></div>`;
       const img = box.querySelector("#vImg"), load = box.querySelector("#vLoad");
       const est = () => {
-        const n = VideoWalk.plan(taps, rec, posOf, every || 1e9).length;
+        const n = VideoWalk.plan(allTaps, rec, posOf, every || 1e9).length;
         box.querySelector("#vEst").textContent = `${taps.length} dot photo${taps.length === 1 ? "" : "s"}${every ? ` + about ${n - taps.length} along the route` : ""} · about ${MB(taps.length * 1.6e6 + (n - taps.length) * 0.7e6)} on this phone.`;
       };
       const show = async () => {
@@ -867,7 +868,7 @@
       box.querySelector("#vGo").onclick = () => extract(src, file, scale, offset, every);
     }
     async function extract(src, file, scale, offset, every) {
-      const frames = VideoWalk.plan(taps, rec, posOf, every || 1e9);
+      const frames = VideoWalk.plan(allTaps, rec, posOf, every || 1e9);
       let stop = false, lock = null;
       try { if ("wakeLock" in navigator) lock = await navigator.wakeLock.request("screen"); } catch (e) {}
       box.innerHTML = `<div class="card" style="padding:16px"><b id="xMsg">Making photos…</b><div class="progress"><i id="xBar"></i></div>

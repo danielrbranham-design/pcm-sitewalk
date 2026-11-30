@@ -82,6 +82,13 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok(p.url().includes("/t~") && !p.url().includes(trailId), "› steps forward to the next frame");
   await tap("#prev"); await p.waitForTimeout(300); await tap("#prev"); await p.waitForTimeout(500);
   ok(p.url().endsWith(`/v/${wid}/v0`), "‹ steps back onto the L1-01 dot photo");
+  // a doorway dot passed twice (in, then back out): every pass is a checkpoint, nothing dropped
+  const dd = await ev(() => {
+    const pos = { D: { x: 0, y: 0 }, R: { x: 100, y: 0 }, E: { x: 0, y: 200 } };
+    const f = VideoWalk.plan([{ pointId: "D", t: 0 }, { pointId: "R", t: 10000 }, { pointId: "D", t: 20000 }, { pointId: "E", t: 30000 }], { start: 0, end: 30000 }, (id) => pos[id], 3);
+    return { dots: f.filter((x) => x.kind === "360").map((x) => x.pointId + "@" + x.t / 1000).join(), inRoom: f.filter((x) => x.t > 0 && x.t < 10000).length, firstPass: f.some((x) => x.kind === "trail" && x.t === 0 && x.pass === "D") };
+  });
+  ok(dd.dots === "R@10,D@20,E@30" && dd.inRoom >= 2 && dd.firstPass, "doorway dot passed in and back out: both passes used as checkpoints (walk-in frames kept, the door's 360 from the last pass)");
   // walk file round trip keeps the route frames
   await p.goto(`${sheetUrl}?w=${wid}&backup=1`); await p.waitForSelector("#bkGo"); await p.waitForTimeout(450);
   const [dl] = await Promise.all([p.waitForEvent("download"), tap("#bkGo")]);

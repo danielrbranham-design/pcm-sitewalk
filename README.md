@@ -34,7 +34,7 @@ When starting a walk, choose **iPhone photos** instead of **360 camera**. At eac
 
 One video per walk instead of exporting photos one at a time, and no dependence on camera timestamps.
 1. **Start walk → 360 video.** Press record on the X4, then tap **● Camera is recording** right away.
-2. **Walk.** Tap **I'm at L1-07** as you pass each dot. No need to stop.
+2. **Walk.** Tap **I'm at L1-07** as you pass each dot. No need to stop. Passing a dot again (a doorway in and back out)? Tap that dot on the map → **I'm at … now**. Every pass counts as a checkpoint, and the dot's 360 comes from the last pass.
 3. **End walk.** Press stop on the camera, then tap **Camera stopped — end walk**.
 4. **Import video.** Export the timelapse from the Insta360 app as a **360° video (MP4)**. Don't trim it; on a phone use **4K or 5.7K**. Then pick it.
 5. **Line it up.**

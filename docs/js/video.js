@@ -7,10 +7,13 @@
 (function () {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  /** The moments to extract. taps: [{pointId,t}] (latest per dot), posOf(pointId) → {x,y}, every: seconds between trail frames. */
+  /** The moments to extract. taps: every dot tap of the walk, in any order (a dot can be passed more than once, e.g. a doorway
+      in and back out — every pass is a checkpoint). The dot's 360 photo comes from its last pass; earlier passes become route frames.
+      posOf(pointId) → {x,y}, every: seconds between route frames. */
   function plan(taps, rec, posOf, every) {
     const T = taps.filter((t) => t.t >= rec.start - 10000 && t.t <= rec.end + 10000 && posOf(t.pointId)).sort((a, b) => a.t - b.t);
-    const out = T.map((t) => ({ kind: "360", pointId: t.pointId, t: t.t, ...posOf(t.pointId) }));
+    const last = new Map(T.map((t) => [t.pointId, t]));
+    const out = T.map((t) => (last.get(t.pointId) === t ? { kind: "360", pointId: t.pointId, t: t.t, ...posOf(t.pointId) } : { kind: "trail", t: t.t, ...posOf(t.pointId), pass: t.pointId }));
     for (let i = 0; i < T.length - 1; i++) {
       const a = T[i], b = T[i + 1], A = posOf(a.pointId), B = posOf(b.pointId);
       for (let t = a.t + every * 1000; t < b.t - every * 500; t += every * 1000) {
