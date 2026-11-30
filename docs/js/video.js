@@ -29,8 +29,8 @@
   function open(file) {
     return new Promise((res, rej) => {
       const v = document.createElement("video");
-      v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = "auto";
-      v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.setAttribute("webkit-playsinline", "");
+      v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = "auto"; v.autoplay = true;
+      v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.setAttribute("webkit-playsinline", ""); v.setAttribute("autoplay", "");
       v.style.cssText = "position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1";
       document.body.appendChild(v);
       const url = URL.createObjectURL(file);
@@ -46,13 +46,15 @@
       const to = setTimeout(() => fail(`The video didn't load (${v.readyState ? "it started but no picture came through" : "nothing came through"}). Try exporting at 4K, saving it to Files and picking it from there, or use a laptop.`), 60000);
       v.onerror = () => fail(`This device can't play that video${v.error && v.error.code ? ` (error ${v.error.code})` : ""}. Re-export it from Insta360 as a 360° MP4 at 4K, or use a laptop with Chrome or Safari.`);
       v.onloadedmetadata = async () => {
-        try { await v.play(); } catch (e) { /* some browsers refuse; seeking below still decodes a frame */ }
         try { v.pause(); } catch (e) {}
         if (v.readyState >= 2) return ready();
         ["loadeddata", "canplay", "seeked"].forEach((ev) => v.addEventListener(ev, () => { if (v.readyState >= 2) ready(); }));
         try { v.currentTime = Math.min(0.05, v.duration / 2); } catch (e) {}
       };
       v.src = url; v.load();
+      // iPhone Safari loads nothing — not even the length — until the video is asked to play (muted, so it's allowed)
+      const p = v.play(); if (p && p.catch) p.catch(() => {});
+      v.addEventListener("playing", () => { if (!settled) try { v.pause(); } catch (e) {} }, { once: true });
     });
   }
 
