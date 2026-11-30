@@ -10,5 +10,5 @@
   msClientId: "e5df1f94-ddd1-4e95-98d9-66dd30db703c",
   msTenantId: "a481c7cf-e0a2-422d-92c2-852c10e4b358",
   // Bump when you change app files so installed phones pick up the new version.
-  version: "2.4.2"
+  version: "2.4.3"
 };

@@ -1926,7 +1926,18 @@
     await Promise.race([syncReady, new Promise((r) => setTimeout(r, 1500))]);
     await route();
     syncReady.then(() => { const h = (location.hash || "#/").split("?")[0]; if (Sync.enabled && /^#\/?$|^#\/p\/[^/]+(\/s\/[^/]+)?$/.test(h)) route(); });
-    if ("serviceWorker" in navigator && location.protocol !== "file:" && !EMBEDDED) navigator.serviceWorker.register("sw.js").catch(() => {});
+    if ("serviceWorker" in navigator && location.protocol !== "file:" && !EMBEDDED) {
+      // a new version finished downloading in the background → switch to it now (not in the middle of a walk or an import)
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!hadController || reloaded) return;
+        const h = location.hash || "";
+        if (/\/(walk|import|edit)\//.test(h + "/") || document.querySelector(".scrim")) { toast("App updated — it'll switch to the new version next time you open it.", 4000); return; }
+        reloaded = true; location.reload();
+      });
+      navigator.serviceWorker.register("sw.js").then((r) => r.update().catch(() => {})).catch(() => {});
+    }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }
   boot();
