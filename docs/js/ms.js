@@ -1,6 +1,6 @@
 /* Microsoft sign-in (MSAL) + OneDrive/SharePoint upload (Microsoft Graph).
    Needs an Entra app registration (Single-page application) — IDs go in config.js
-   (msClientId / msTenantId) or are entered once in About → Microsoft OneDrive.
+   (msClientId / msTenantId) or are entered once in Settings → Microsoft OneDrive.
    Walk files go to:  the project's chosen folder (a OneDrive/Teams folder link)  or, by default,
    My OneDrive / SiteWalk 360 / <project name>.  Big files upload in resumable 10 MB pieces. */
 (function () {
@@ -87,7 +87,7 @@
       if (window.__msTest) return window.__msTest.token;
       const a = await this.app();
       const acct = a.getActiveAccount();
-      const needSignIn = () => { const e = new Error("Sign in to Microsoft to upload (Menu → About)."); e.code = "signin"; return e; };
+      const needSignIn = () => { const e = new Error("Sign in to Microsoft to save to OneDrive (Menu → Settings)."); e.code = "signin"; return e; };
       if (!acct) { if (this.quiet) throw needSignIn(); await this.signIn(resume); throw new Error("Signing in…"); }
       try { return (await a.acquireTokenSilent({ scopes: SCOPES, account: acct })).accessToken; }
       catch (e) {

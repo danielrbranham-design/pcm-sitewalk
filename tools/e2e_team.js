@@ -126,7 +126,7 @@ const waitText = (p, sel, s, t) => p.waitForFunction(([sel, s]) => { const e = d
   }, [sid, pts]);
   // finishing a walk with the job folder set + signed in: it uploads by itself
   await D.goto(`${base}#/p/${pid}/s/${sid}?w=${wid}&backup=1`);
-  await waitText(D, "#autoBk", "backed up to OneDrive", 60000);
+  for (let k = 0; k < 120 && !(sw() && sw().children.some((i) => /_walk\.zip$/.test(items.get(i).name))); k++) await D.waitForTimeout(500);
   const zipIt = sw().children.map((i) => items.get(i)).find((c) => /_walk\.zip$/.test(c.name));
   ok(zipIt && zipIt.name === "250134_M-101_2026-11-30_with-originals_walk.zip", "Alex's walk uploaded to the job folder: " + (zipIt && zipIt.name));
   const zipManifestHasFolder = zipIt.content.includes(Buffer.from('"oneDrive"'));
@@ -151,7 +151,7 @@ const waitText = (p, sel, s, t) => p.waitForFunction(([sel, s]) => { const e = d
   console.log("\n=== Jordan views Alex's walk from OneDrive ===");
   await N.goto(`${base}#/p/${pid}/s/${sid}`); await N.waitForSelector(".team-bar", { timeout: 15000 }); await N.screenshot({ path: `${OUT}/team-04-team-bar.png` });
   ok((await N.text(".team-bar")).includes("1 team walk in OneDrive"), "sheet shows “☁ 1 team walk in OneDrive not on this phone”");
-  await N.tap("#teamBtn"); await N.waitForSelector(".jf-item"); ok((await N.text(".jf-item")).includes("Uploaded by Alex Field"), "list shows the date and who uploaded it");
+  await N.tap("#teamBtn"); await N.waitForSelector(".jf-item"); ok((await N.text(".jf-item")).includes("Saved by Alex Field"), "list shows the date and who uploaded it");
   await N.tap(".jf-item"); await N.waitForSelector("#rwGo", { timeout: 15000 }); await N.screenshot({ path: `${OUT}/team-05-download.png` });
   ok((await N.text("#rwMsg")).includes("stay in OneDrive"), "says how much downloads for viewing and that the originals stay in OneDrive");
   await N.tap("#rwGo"); await N.waitForFunction(() => /\?w=/.test(location.hash), null, { timeout: 30000 }); await N.waitForTimeout(800);
@@ -188,7 +188,7 @@ const waitText = (p, sel, s, t) => p.waitForFunction(([sel, s]) => { const e = d
   await D.mouse.move(sc[0], sc[1]); await D.mouse.down(); await D.mouse.move(sc[0] + 80, sc[1] + 50, { steps: 8 }); await D.mouse.up();
   await D.waitForSelector(".sheet h2"); const askTxt = await D.text(".sheet");
   await D.screenshot({ path: `${OUT}/team-06-move-warning.png` });
-  ok(askTxt.includes(`${before.label} already has photos`) && askTxt.includes("photos from 1 walk") && askTxt.includes("Add a new dot here instead"), `dragging ${before.label} (has photos) asks: add a new dot instead, or move it`);
+  ok(askTxt.includes(`${before.label} already has photos`) && askTxt.includes("photos from 1 walk") && askTxt.includes("Add a new capture point here instead"), `dragging ${before.label} (has photos) asks: add a new dot instead, or move it`);
   await D.tap('.sheet [data-k="cancel"]'); await D.waitForTimeout(700);
   ok(await D.evaluate(async ([sid, x]) => (await Store.sheet(sid)).points[0].x === x, [sid, before.x]), "Cancel puts the dot back where it was");
   // drag again → "Add a new dot here instead" → tap Done right away → plan shows the new dot at the end, old dot unmoved
@@ -212,7 +212,7 @@ const waitText = (p, sel, s, t) => p.waitForFunction(([sel, s]) => { const e = d
   ok(ss.n === 1 && ss.shared && ss.sheets === 2, "Sam joined the team setup (both sheets) and the walk landed in it — no stray copy");
   // capture screen shows the job loud and clear
   await S.goto(`${base}#/p/${pid}/s/${sid}`); await S.waitForTimeout(600); await S.tap("#moreBtn"); await S.waitForTimeout(450); await S.tap('[data-a="start"]');
-  await S.waitForSelector(".mode-opt"); await S.waitForTimeout(450); await S.tap('[data-m="360"]'); await S.waitForSelector(".job-strip");
+  await S.waitForSelector(".mode-opt"); await S.waitForTimeout(450); await S.tap(".mode-more summary"); await S.waitForTimeout(250); await S.tap('[data-m="360"]'); await S.waitForSelector(".job-strip");
   await S.screenshot({ path: `${OUT}/team-08-capture-job.png` });
   ok((await S.text(".job-strip")).includes("Job 250134") && (await S.text(".job-strip")).includes("Riverside Clinic"), "walk screen shows “Job 250134 · Riverside Clinic” across the top");
   await S.goto(`${base}#/p/${pid}`); await S.waitForSelector("#delProj");

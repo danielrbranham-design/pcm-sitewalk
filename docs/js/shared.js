@@ -141,7 +141,7 @@
       const r = await this.applyRemote(pid, { ...remote.data, _setupId: remote.setupId }, p.oneDrive);
       const q = await rawProject(pid);
       await putProject({ ...q, shared: { ...q.shared, etag: remote.etag, updatedBy: remote.data.updatedBy, updatedAt: remote.data.updatedAt, pulledAt: now() } });
-      if (r.kept.length) this.lastError = `Kept ${r.kept.join(", ")} on this phone: it was removed from the team setup but has walks that aren't backed up.`;
+      if (r.kept.length) this.lastError = `Kept ${r.kept.join(", ")} on this phone: it was removed from the team setup but has walks that aren't saved to OneDrive yet.`;
       return r.changed;
     },
 

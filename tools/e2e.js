@@ -68,7 +68,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
 
   console.log("Field capture: taps, skip, back, out-of-order, offline, reload");
   await p.goto(base + sheetHref); await p.waitForSelector("#startWalk"); await shot("05-sheet-empty");
-  await tap("#startWalk"); await p.waitForSelector(".mode-opt"); await p.waitForTimeout(450); await tap('[data-m="360"]'); await p.waitForSelector("#here"); await p.waitForTimeout(800);
+  await tap("#startWalk"); await p.waitForSelector(".mode-opt"); await p.waitForTimeout(450); await tap(".mode-more summary"); await p.waitForTimeout(250); await tap('[data-m="360"]'); await p.waitForSelector("#here"); await p.waitForTimeout(800);
   await ctx.setOffline(true);
   ok((await p.textContent("#here")).includes("I'm at L1-01"), "big button shows L1-01");
   await tap("#here"); await p.waitForTimeout(150); await tap("#here"); await p.waitForTimeout(150);
@@ -104,7 +104,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   await p.waitForSelector("#save", { timeout: 120000 }); await p.waitForTimeout(300); await shot("09-review");
   const sum = await p.textContent(".review-sum");
   ok(/24\s*placed/.test(sum), "24 placed");
-  ok(/1\s*skipped point/.test(sum), "1 skipped point flagged");
+  ok(/1\s*skipped capture point/.test(sum), "1 skipped capture point flagged");
   ok(/1\s*extra photo/.test(sum), "1 extra photo flagged");
   ok(!/check time/.test(sum), "no low-confidence flags");
   const offTxt = await p.textContent(".off-row .val"); const off0 = +(/(\d+) s ahead/.exec(offTxt) || [0, -99])[1];

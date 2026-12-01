@@ -115,12 +115,12 @@ async function upload(route) {
   console.log("Upload into the job folder");
   await p.goto(`${base}#/p/${ids.pid}/s/${ids.sid}?w=${ids.wid}&backup=1`);
   await p.waitForSelector("#bkUp"); await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/od-01-dialog.png` });
-  ok((await p.textContent("#bkUp")).includes("Upload to OneDrive"), "backup dialog's main button is “Upload to OneDrive”");
+  ok((await p.textContent("#bkUp")).includes("Save to OneDrive"), "save dialog's main button is “Save to OneDrive”");
   ok((await p.textContent(".dest-row")).includes("250134 - Riverside Medical Office › SiteWalk 360"), "shows where it goes: <job folder> › SiteWalk 360");
   ok((await p.textContent(".sheet")).includes("Signed in as afield@pcm.example"), "shows the signed-in work account");
   ok(!!(await p.$("#bkGo")), "“Save to Files instead” is still there as a fallback");
   await tap("#bkUp");
-  await p.waitForFunction(() => document.querySelector(".sheet h2") && document.querySelector(".sheet h2").textContent.includes("Backed up"), null, { timeout: 60000 });
+  await p.waitForFunction(() => document.querySelector(".sheet h2") && document.querySelector(".sheet h2").textContent.includes("Saved"), null, { timeout: 60000 });
   await p.screenshot({ path: `${OUT}/od-02-done.png` });
   const f = files[0];
   ok(f && f.drive === "D3" && items.get(f.parent).name === "SiteWalk 360" && items.get("J1").children.includes(f.parent), "uploaded into 250134 - Riverside Medical Office › SiteWalk 360");
@@ -129,7 +129,7 @@ async function upload(route) {
   fs.writeFileSync(`${OUT}/od-uploaded.zip`, f.bytes);
   ok(execSync(`unzip -t ${OUT}/od-uploaded.zip`).toString().includes("No errors") && /originals\/L1-01-360\.jpg/.test(execSync(`unzip -l ${OUT}/od-uploaded.zip`).toString()), "file in OneDrive is a valid walk file with the full-size original inside");
   ok(/^250134_M-101_2026-11-30_with-originals_walk\.zip$/.test(f.name), "named " + f.name);
-  ok((await p.textContent(".sheet")).includes("Uploaded") && !!(await p.$('.sheet a[href^="https://od.test/file/"]')), "done screen: “Uploaded … Open in OneDrive” link");
+  ok((await p.textContent(".sheet")).includes("Saved") && !!(await p.$('.sheet a[href^="https://od.test/file/"]')), "done screen: “Uploaded … Open in OneDrive” link");
   const st = await p.evaluate(async (w) => { const x = await Store.walk(w); const s = await Store.rawShots(w); return [!!x.exportedAt, !!s[0].originalBlob]; }, ids.wid);
   ok(st[0] && !st[1], "walk marked backed up; X4 original cleared from the phone afterwards");
   await tap(".sheet [data-close]");
@@ -143,7 +143,7 @@ async function upload(route) {
   await p.goto(`${base}#/p/${ids.pid}/s/${ids.sid}?w=${ids.wid}&backup=1`); await p.waitForSelector("#bkUp");
   ok((await p.textContent(".dest-row")).includes("Riverside Walks › SiteWalk 360"), "backup dialog now targets that folder's SiteWalk 360");
   await p.waitForTimeout(450); await tap("#bkUp");
-  await p.waitForFunction(() => document.querySelector(".sheet h2") && document.querySelector(".sheet h2").textContent.includes("Backed up"), null, { timeout: 60000 });
+  await p.waitForFunction(() => document.querySelector(".sheet h2") && document.querySelector(".sheet h2").textContent.includes("Saved"), null, { timeout: 60000 });
   ok(files[1] && files[1].drive === "D2" && items.get("F9").children.includes(files[1].parent), "second upload went into Riverside Walks › SiteWalk 360 (drive D2)");
   await p.goto(`${base}#/p/${ids.pid}`); await tap("#jfPick"); await p.waitForSelector(".jf-item");
   await tap(".jf-paste summary"); await p.fill("#jfLink", "https://example.com/not-a-folder"); await p.waitForTimeout(300); await tap("#jfLinkGo"); await p.waitForTimeout(800);
@@ -173,7 +173,7 @@ async function upload(route) {
     const ph = await (await fetch("data/m102/thumb.jpg")).blob(); await Store.replaceShots(w.id, [{ id: Store.uid(), pointId: "pt0", kind: "photo", blob: ph, previewBlob: ph, takenAt: t }]); return w.id; }, [ids.sid, date]);
   const wA = await mkWalk("2026-12-01");
   await p.goto(`${base}#/p/${ids.pid}/s/${ids.sid}?w=${wA}&backup=1`);
-  await p.waitForFunction(() => document.getElementById("autoBk") && /backed up to OneDrive/.test(document.getElementById("autoBk").textContent), null, { timeout: 30000 });
+  for (let k = 0; k < 60 && !(await p.evaluate(async (w) => !!(await Store.walk(w)).exportedAt, wA)); k++) await p.waitForTimeout(500);
   ok(!(await p.$("#bkUp")) && files.length === nFiles + 1 && /2026-12-01_walk\.zip$/.test(files[files.length - 1].name), "walk finished → uploaded to the job folder by itself (no backup screen): " + files[files.length - 1].name);
   ok(await p.evaluate(async (w) => !!(await Store.walk(w)).exportedAt, wA), "…and marked backed up");
   await p.screenshot({ path: `${OUT}/od-04-auto.png` });
@@ -183,12 +183,12 @@ async function upload(route) {
   ok(files.length === nFiles + 2, "a walk that wasn't backed up yet uploads when the app opens");
   await p.evaluate(() => localStorage.setItem("sw-auto-upload", "0"));
   console.log("About screen");
-  await p.goto(`${base}#/about`); await p.waitForSelector("#msTest");
-  ok((await p.textContent("#app")).includes("Signed in to Microsoft as afield@pcm.example"), "About shows the Microsoft account");
+  await p.goto(`${base}#/settings`); await p.waitForSelector("#msTest");
+  ok((await p.textContent("#app")).includes("Signed in to Microsoft as afield@pcm.example"), "Settings shows the Microsoft account");
   await tap("#msTest"); await p.waitForFunction(() => document.getElementById("msTestMsg").textContent.includes("Connected"));
   ok(true, "Test connection → “Connected to your OneDrive”");
   // not set up yet → shows setup fields with the redirect URI
-  await p.evaluate(() => { localStorage.setItem("test-no-ms", "1"); localStorage.removeItem("sw-ms"); }); await p.goto(`${base}#/about`); await p.reload(); await p.waitForSelector("#msClient");
+  await p.evaluate(() => { localStorage.setItem("test-no-ms", "1"); localStorage.removeItem("sw-ms"); }); await p.goto(`${base}#/settings`); await p.reload(); await p.waitForSelector("#msClient");
   ok((await p.textContent("#app")).includes("Redirect URI to register"), "not set up: About asks for the two IDs and shows the redirect URI");
   await p.goto(`${base}#/p/${ids.pid}/s/${ids.sid}?w=${ids.wid}&backup=1`); await p.waitForSelector("#bkGo");
   ok(!(await p.$("#bkUp")) && (await p.textContent("#bkGo")).includes("Save walk file"), "without Microsoft set up, it falls back to Save walk file");

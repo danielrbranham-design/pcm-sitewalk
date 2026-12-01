@@ -1,7 +1,7 @@
 {
   "name": "PCM SiteWalk 360",
   "short_name": "SiteWalk 360",
-  "description": "Jobsite 360 photos pinned to mechanical drawings (prototype, sample data).",
+  "description": "Jobsite 360 photos pinned to drawings.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

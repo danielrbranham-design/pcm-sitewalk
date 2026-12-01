@@ -52,7 +52,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok(true, "project appears on a second device after pull");
   await B.goto(`${base}#/p/${ids.pid}/s/${ids.sid}`); await B.waitForTimeout(1500);
   await B.screenshot({ path: `${OUT}/sync-B-sheet.png` });
-  ok((await B.textContent(".hint-card")).includes("3 of 3 points have photos"), "sheet shows 3 photos on device B");
+  ok((await B.textContent(".hint-card")).includes("3 of 3 capture points have photos"), "sheet shows 3 photos on device B");
   await B.goto(`${base}#/p/${ids.pid}/s/${ids.sid}/v/${ids.wid}/pt01`); await B.waitForTimeout(3500);
   await B.screenshot({ path: `${OUT}/sync-B-viewer.png` });
   const loaded = await B.evaluate(() => !!document.querySelector(".pano-preview.gone"));

@@ -72,7 +72,7 @@ const MOCK = `
   console.log("Reopen again on a 'different phone'");
   const [c3, p3] = await fresh();
   await p3.goto(`${base}#/p/${ids.pid}/s/${ids.sid}`);
-  await p3.waitForFunction(() => document.querySelector(".hint-card") && document.querySelector(".hint-card").textContent.includes("2 of 3 points have photos"), null, { timeout: 15000 });
+  await p3.waitForFunction(() => document.querySelector(".hint-card") && document.querySelector(".hint-card").textContent.includes("2 of 3 capture points have photos"), null, { timeout: 15000 });
   ok(true, "finished walk with 2 photographed points is there");
   const wid = await p3.evaluate(async (sid) => (await Store.walks(sid)).find((w) => !w.sample).id, ids.sid);
   await p3.goto(`${base}#/p/${ids.pid}/s/${ids.sid}/v/${wid}/pt0`); await p3.waitForSelector(".gallery .plan-layer img");

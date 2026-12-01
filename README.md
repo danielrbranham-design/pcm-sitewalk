@@ -30,6 +30,20 @@ When starting a walk, choose **iPhone photos** instead of **360 camera**. At eac
 - **360 walks** also have an **"Add a phone photo here"** button for close-ups. These don't add a tap, so time matching for the 360 photos isn't affected. When the 360s are imported, the phone photos are kept, and the 360 view gets a **Photos** button.
 - Trade-off: you only see what you pointed the phone at. For full above-ceiling coverage, the 360 camera is still better.
 
+### Words, screens and signals (2.7)
+
+- **One vocabulary:** **Capture Points** (the numbered spots), **Drawing** (a sheet/plan), **Save** (to OneDrive).
+- **One status light:** the cloud icon in the header.
+  - Green ✓: every walk saved. Blue, spinning: saving now. Amber with a number: walks only on this phone. Amber !: a problem.
+  - Tap it to see what isn't saved and save it.
+  - It replaces the old "!" marks, warning banners and per-card warnings.
+- **Settings** (menu) holds Microsoft OneDrive, automatic saving, originals and updates. **About** is just version and tips.
+- **Walk chooser:** **360 video walk** is the recommended first choice, then iPhone photos. X4 photo-by-photo is under *More options*.
+- **Haptic tap** on "I'm at …" and "Camera is recording."
+  - Android uses the vibration motor.
+  - iPhone has no web vibration, so the app flips a hidden toggle switch, which plays the system haptic on recent iOS (18+).
+- **No prototype banner.** The sample jobs stay.
+
 ### 360 video walks (X4 timelapse)
 
 One video per walk instead of exporting photos one at a time, and no dependence on camera timestamps.
@@ -54,14 +68,14 @@ Tested with a generated video whose color encodes time: every dot frame came fro
 
 ### Auto-upload and the timeline
 
-- **Auto-upload.** When you're signed in to Microsoft and the job folder is set, every finished walk uploads to the job folder by itself. There's no backup screen; a small banner shows progress. Anything not uploaded yet (no signal, or not signed in) is retried when the app opens, comes back to the front, or gets signal. It never opens a sign-in page in the background. Turn it off in **About → Uploading**.
+- **Auto-upload.** When you're signed in to Microsoft and the job folder is set, every finished walk uploads to the job folder by itself. There's no backup screen; a small banner shows progress. Anything not uploaded yet (no signal, or not signed in) is retried when the app opens, comes back to the front, or gets signal. It never opens a sign-in page in the background. Turn it off in **Settings → Saving to OneDrive**.
 - **Timeline at a dot.** In the 360 viewer, the clock button lists every date's photo at that dot, newest first. Tap one to jump there, keeping your view direction.
 
 ### Full-size originals and backing up (the OneDrive workflow)
 
 **Viewing copies only, by default.** Every photo is stored as a **viewing copy** (4096 px for 360s, 2560 px for phone photos, plus a small preview). That keeps phones and OneDrive small: about 100–150 MB per X4 walk instead of 1–1.5 GB.
 
-**Originals are opt-in:** **About → Keep full-size originals** (off by default) also keeps the untouched camera file, byte for byte, and puts it in the walk file. Either way the originals stay on the camera's memory card. If the phone runs out of space, the photo is still placed and the app says the original wasn't kept.
+**Originals are opt-in:** **Settings → Keep full-size originals** (off by default) also keeps the untouched camera file, byte for byte, and puts it in the walk file. Either way the originals stay on the camera's memory card. If the phone runs out of space, the photo is still placed and the app says the original wasn't kept.
 
 **Originals don't pile up on phones:**
 - **X4 originals** stay on the phone only until the walk is saved to OneDrive with originals included. Then they're removed from the phone automatically: they're in that file, and still on the camera card.
@@ -99,7 +113,7 @@ On the hosted app (its own https link, not the claude.ai preview), the backup di
 4. **Folder created.** The app makes **SiteWalk 360** inside the job folder; that's where walk files upload.
 5. **Enforced.** Until the folder is set, the project page shows **Job folder required**. **Start walk** and **Upload** go to the folder picker first.
 - **Fallback:** **Save to Files instead** is always there.
-- **Checking it:** About → Microsoft OneDrive shows the signed-in account and has a **Test connection** button.
+- **Checking it:** Settings → Microsoft OneDrive shows the signed-in account and has a **Test connection** button.
 
 **The job folder is the project (team setup, no user accounts):**
 - **One job folder = one project.** The first person to set up a job makes the setup. The app writes it into the job folder:
@@ -132,9 +146,9 @@ On the hosted app (its own https link, not the claude.ai preview), the backup di
 2. Go to Microsoft Entra admin center → **App registrations → New registration**:
    - **Name:** PCM SiteWalk 360
    - **Supported account types:** this organization only
-   - **Redirect URI:** platform **Single-page application (SPA)**, set to the exact app address from step 1, trailing slash included. About → Microsoft OneDrive shows the exact value to use.
+   - **Redirect URI:** platform **Single-page application (SPA)**, set to the exact app address from step 1, trailing slash included. Settings → Microsoft OneDrive shows the exact value to use.
 3. Go to **API permissions → Add → Microsoft Graph → Delegated** and add `User.Read` and `Files.ReadWrite.All`, then **Grant admin consent**. No client secret is needed. `Files.ReadWrite.All` also covers searching for the job folder.
-4. Copy the **Application (client) ID** and **Directory (tenant) ID** into `docs/config.js` (`msClientId`, `msTenantId`) so everyone gets them. Or enter them once per phone in About → Microsoft OneDrive.
+4. Copy the **Application (client) ID** and **Directory (tenant) ID** into `docs/config.js` (`msClientId`, `msTenantId`) so everyone gets them. Or enter them once per phone in Settings → Microsoft OneDrive.
 
 These are delegated permissions, so the app acts as the signed-in person and can only reach folders that person can already open.
 

@@ -46,7 +46,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   await p.reload(); await p.waitForSelector("#here"); await p.waitForTimeout(400);
   ok((await p.textContent("#sub")).includes("3 of 4 photographed"), "reload mid-walk keeps photos (3 of 4 photographed)");
   await tap("#end"); await confirm(); await p.waitForSelector(".chip"); await p.waitForTimeout(600); await shot("04-sheet");
-  ok(p.url().includes("?w=") && (await p.textContent(".hint-card")).includes("3 of 4 points have photos"), "End walk → straight to sheet, no import step");
+  ok(p.url().includes("?w=") && (await p.textContent(".hint-card")).includes("3 of 4 capture points have photos"), "End walk → straight to sheet, no import step");
   const dims = await p.evaluate(async (wid) => (await Store.rawShots(wid)).map((s) => [s.kind, s.w, s.h].join(":")).sort(), wid);
   ok(dims.length === 4 && dims.every((d) => d.startsWith("photo")) && dims.includes("photo:2560:1920"), "4 phone photos stored; 12 MP photo downsized to 2560×1920 (" + dims.join(", ") + ")");
   await p.goto(`${sheetUrl}/v/${wid}/pt0`); await p.waitForSelector(".gallery .g-count"); await p.waitForTimeout(800); await shot("05-gallery");
@@ -57,7 +57,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok((await p.textContent(".v-title")).includes("L1-02"), "next → L1-02");
 
   console.log("360 walk + phone photo at the same point");
-  await p.goto(sheetUrl); await p.waitForTimeout(600); await tap("#startWalk"); await p.waitForSelector(".mode-opt"); await p.waitForTimeout(450); await tap('[data-m="360"]');
+  await p.goto(sheetUrl); await p.waitForTimeout(600); await tap("#startWalk"); await p.waitForSelector(".mode-opt"); await p.waitForTimeout(450); await tap(".mode-more summary"); await p.waitForTimeout(250); await tap('[data-m="360"]');
   await p.waitForSelector("#phoneBtn"); await shot("06-360-capture");
   await tap("#here"); await p.waitForTimeout(200); await tap("#back"); await p.waitForTimeout(200);
   await p.setInputFiles("#cam", path.join(T, "phone3.jpg")); await thumbs(1);

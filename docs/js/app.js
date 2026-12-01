@@ -21,6 +21,23 @@
   const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const norm = (d) => ((d % 360) + 360) % 360;
   const card = (deg) => COMPASS[Math.round(norm(deg) / 45) % 8];
+  /** A short haptic tap to confirm an action without looking (taps at capture points, photo saved, recording started).
+      Android: the vibration motor. iPhone (Safari has no vibration API): flipping a hidden toggle switch plays the system haptic (iOS 18+). */
+  const haptic = (() => {
+    let lbl = null;
+    return () => {
+      try { if (navigator.vibrate && navigator.vibrate(35)) return; } catch (e) {}
+      try {
+        if (!lbl) {
+          const inp = document.createElement("input"); inp.type = "checkbox"; inp.setAttribute("switch", ""); inp.id = "hapticSw";
+          inp.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none";
+          lbl = document.createElement("label"); lbl.htmlFor = "hapticSw"; lbl.style.cssText = "position:fixed;left:-9999px;top:0";
+          document.body.append(inp, lbl);
+        }
+        lbl.click();
+      } catch (e) {}
+    };
+  })();
   function toast(msg, ms) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms || 2400); }
   function qs() { const q = location.hash.split("?")[1] || ""; return Object.fromEntries(new URLSearchParams(q)); }
   function go(h, replace) { if (replace) location.replace(h); else location.hash = h; }
@@ -167,7 +184,7 @@
 
   // ---------- shell ----------
   function syncLine() {
-    if (!Sync.enabled) return `<span class="sync-chip off">${I.pin}Local only · this device</span>`;
+    if (!Sync.enabled) return ""; // the cloud light in the header says whether walks are saved
     const art = Sync.transport === "artifact";
     const st = { idle: art ? "Saved online" : "Synced", syncing: art ? "Saving…" : "Syncing…", offline: "Offline — will save later", error: art ? "Not saved — retrying" : "Sync paused — retrying" }[Sync.state] || "Synced";
     return `<span class="sync-chip ${Sync.state}">${I.sync}${st}${Sync.pending ? ` · ${Sync.pending} waiting` : ""}</span>`;
@@ -176,7 +193,6 @@
     opt = opt || {};
     document.body.classList.remove("fullscreen");
     $app.innerHTML = `
-      ${opt.banner ? `<div class="proto-banner"><span class="dot"></span>${esc(CFG.prototypeLabel)} — sample projects are fictional</div>` : ""}
       <header class="topbar"><div class="topbar-inner">
         ${opt.back ? `<a class="icon-btn" href="${opt.back}" aria-label="Back">${I.back}</a>` : ""}
         <a class="brand" href="#/" aria-label="${esc(CFG.productName)} home">
@@ -184,20 +200,21 @@
           <span class="brand-text"><span class="brand-name">${esc(CFG.productName)}</span><span class="brand-sub">${esc(CFG.companyName)}</span></span>
         </a>
         <span class="spacer"></span>
+        <button class="save-light" hidden aria-label="Saving status"></button>
         <button class="icon-btn" id="menuBtn" aria-label="Menu">${I.menu}</button>
       </div></header>
       <main class="page">${inner}</main>
-      <footer class="footer"><span class="proto">${esc(CFG.prototypeLabel)}</span><br>
-        Sample projects, drawings and photos are fictional. · <a href="#/about">About</a> · v${esc(CFG.version)}</footer>`;
+      <footer class="footer">Sample jobs are fictional · <a href="#/about">About</a> · <a href="#/settings">Settings</a> · v${esc(CFG.version)}</footer>`;
     document.getElementById("menuBtn").onclick = openMenu;
     window.scrollTo(0, 0);
   }
   function openMenu() {
     const s = sheetModal(`
       <a class="menu-item" href="#/">${I.folder}<span>Projects<small>Your jobs and the sample jobs</small></span></a>
-      <a class="menu-item" href="#/how">${I.steps}<span>How it works<small>Points → walk → import photos</small></span></a>
+      <a class="menu-item" href="#/how">${I.steps}<span>How it works<small>Capture points → walk → photos on the drawing</small></span></a>
       <button class="menu-item" id="mImport">${I.file}<span>Open a walk file<small>Import a walk someone shared with you</small></span></button>
-      <a class="menu-item" href="#/about">${I.info}<span>About &amp; data<small>Storage, team sync, ${esc(CFG.prototypeLabel.toLowerCase())}</small></span></a>
+      <a class="menu-item" href="#/settings">${I.edit}<span>Settings<small>Microsoft OneDrive, saving, originals, updates</small></span></a>
+      <a class="menu-item" href="#/about">${I.info}<span>About<small>Version, field tips</small></span></a>
       <div style="height:6px"></div><button class="btn" style="width:100%" data-close>Close</button>`, "Menu");
     s.addEventListener("click", (e) => { if (e.target.closest("a")) s.remove(); });
     s.querySelector("#mImport").onclick = () => { s.remove(); openWalkHelp(); };
@@ -224,26 +241,26 @@
       <div class="proj-media" style="background-image:url('${hero || ""}')${hero ? "" : ";background:#26364a"}">${p.sample ? '<span class="badge sample">Sample</span>' : '<span class="badge sample" style="background:var(--brand-navy)">My project</span>'}
         ${sheets[0] && sheets[0].thumbUrl ? `<span class="plan-chip" style="background-image:url('${sheets[0].thumbUrl}')"></span>` : ""}</div>
       <div class="card-body"><h2 class="card-title">${esc(p.name)}</h2><p class="card-meta">${esc(p.address || "No address")}${p.job ? " · Job " + esc(p.job) : ""}</p>
-        <div class="stats"><span class="stat">${last ? `Last walk <b>${fmtDate(last)}</b>` : "No walks yet"}</span><span class="stat"><b>${photos}</b> photos</span><span class="stat"><b>${sheets.length}</b> sheet${sheets.length === 1 ? "" : "s"}</span>${nb ? `<span class="stat warn">⚠ <b>${nb}</b> walk${nb > 1 ? "s" : ""} not backed up</span>` : ""}</div></div></a>`;
+        <div class="stats"><span class="stat">${last ? `Last walk <b>${fmtDate(last)}</b>` : "No walks yet"}</span><span class="stat"><b>${photos}</b> photo${photos === 1 ? "" : "s"}</span><span class="stat"><b>${sheets.length}</b> drawing${sheets.length === 1 ? "" : "s"}</span></div></div></a>`;
     const activeHtml = [];
     for (const w of active) {
       const s = await Store.sheet(w.sheetId); if (!s) continue;
-      activeHtml.push(`<a class="card resume" href="#/p/${s.projectId}/s/${s.id}/walk/${w.id}"><span class="pulse"></span><div><b>Walk in progress</b> · ${esc(s.number)} ${esc(s.name)}<br><span class="card-meta">${w.taps.length} of ${s.points.length} points logged · tap to resume</span></div><span class="chev">${I.chev}</span></a>`);
+      activeHtml.push(`<a class="card resume" href="#/p/${s.projectId}/s/${s.id}/walk/${w.id}"><span class="pulse"></span><div><b>Walk in progress</b> · ${esc(s.number)} ${esc(s.name)}<br><span class="card-meta">${w.taps.length} of ${s.points.length} capture points logged · tap to resume</span></div><span class="chev">${I.chev}</span></a>`);
     }
     shell(`
       ${activeHtml.join("")}
       <div class="proj-head"><div><h1 class="page-title">Projects</h1><p class="page-sub" style="margin-bottom:6px">360° photos at fixed capture points on your drawings.</p>${syncLine()}</div>
         <div class="btn-row">${MS.available() && MS.configured() ? `<button class="btn primary" id="joinJob">${I.folder} Join a job</button><button class="btn" id="newProj">${I.plus} New project</button>` : `<button class="btn primary" id="newProj">${I.plus} New project</button>`}<button class="btn" id="openWalk">${I.file} Open a walk file</button></div></div>
-      <a class="card promo" href="#/how" style="margin-top:16px">${howArt(0, "promo-art")}<div><h3>How it works</h3><p>Drop points once → tap “I'm at” + shutter → photos land on the plan.</p></div><span class="chev">${I.chev}</span></a>
-      ${mine.length ? `<div class="section-title">My projects</div><div class="grid cols-2">${cards.filter((c) => !c.p.sample).map(card).join("")}</div>` : `<div class="card empty-card"><b>No projects of your own yet.</b><p class="card-meta">Create one, upload a drawing, drop capture points, then walk it with the X4.</p></div>`}
+      <a class="card promo" href="#/how" style="margin-top:16px">${howArt(0, "promo-art")}<div><h3>How it works</h3><p>Drop capture points once → record the walk → photos land on the drawing.</p></div><span class="chev">${I.chev}</span></a>
+      ${mine.length ? `<div class="section-title">My projects</div><div class="grid cols-2">${cards.filter((c) => !c.p.sample).map(card).join("")}</div>` : `<div class="card empty-card"><b>No projects of your own yet.</b><p class="card-meta">Create one, add a drawing, drop capture points, then walk it with the X4.</p></div>`}
       <div class="section-title">Sample projects</div>
       <div class="grid cols-2">${cards.filter((c) => c.p.sample).map(card).join("")}</div>
-    `, { banner: true });
+    `);
     document.getElementById("newProj").onclick = () => projectDialog();
     document.getElementById("openWalk").onclick = () => openWalkHelp();
     const jj = document.getElementById("joinJob"); if (jj) jj.onclick = () => joinDialog();
   }
-  /** "Join a job": find the job folder → if a teammate already set the job up, this phone gets the same drawings + dots. */
+  /** "Join a job": find the job folder → if a teammate already set the job up, this phone gets the same drawings + capture points. */
   function joinDialog() {
     const s = sheetModal(`<h2>Join a job</h2>
       <p class="card-meta" style="margin:-6px 0 10px">If someone already set the job up, you'll get the same drawings and capture points. If nobody has, you'll be the one setting it up.</p>
@@ -291,15 +308,15 @@
       const last = walks.length ? walks[walks.length - 1].date : null;
       rows.push(`<a class="card row-card" href="#/p/${p.id}/s/${s.id}"><div class="thumb" style="background-image:url('${s.thumbUrl || ""}')"></div>
         <div class="grow"><span class="sheet-no">${esc(s.number)}</span><p class="row-title">${esc(s.name)}</p>
-        <p class="card-meta">${s.points.length} point${s.points.length === 1 ? "" : "s"} · ${walks.length} walk${walks.length === 1 ? "" : "s"}${last ? " · last " + fmtDate(last, true) : ""}</p></div><span class="chev">${I.chev}</span></a>`);
+        <p class="card-meta">${s.points.length} capture point${s.points.length === 1 ? "" : "s"} · ${walks.length} walk${walks.length === 1 ? "" : "s"}${last ? " · last " + fmtDate(last, true) : ""}</p></div><span class="chev">${I.chev}</span></a>`);
     }
     shell(`
       <div class="proj-head"><div><h1 class="page-title">${esc(p.name)}</h1>
         <div class="kv">${p.address ? `<span>${esc(p.address)}</span>` : ""}${p.job ? `<span>Job <b>${esc(p.job)}</b></span>` : ""}${p.gc ? `<span>GC <b>${esc(p.gc)}</b></span>` : ""}${p.sample ? '<span class="badge demo">Sample project</span>' : ""}</div></div>
         ${p.sample ? "" : `<div class="btn-row"><button class="btn" id="editProj">${I.edit} Edit</button></div>`}</div>
       ${p.sample ? "" : jobFolderCard(p)}
-      <div class="section-title">Sheets</div>
-      <div class="grid">${rows.join("") || `<div class="card empty-card"><b>No drawings yet.</b><p class="card-meta">Upload a drawing (image or PDF — each PDF page becomes a sheet).</p></div>`}</div>
+      <div class="section-title">Drawings</div>
+      <div class="grid">${rows.join("") || `<div class="card empty-card"><b>No drawings yet.</b><p class="card-meta">Add a drawing (image or PDF — each PDF page becomes its own drawing).</p></div>`}</div>
       ${p.sample ? "" : `<div class="btn-row" style="margin-top:14px"><label class="btn primary" style="cursor:pointer">${I.upload} Add drawing<input type="file" id="addDwg" accept="image/*,application/pdf,.pdf" hidden></label></div>`}
       <div class="section-title">Offline</div>
       <div class="card" style="padding:14px 16px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
@@ -313,8 +330,8 @@
       const jfb = document.getElementById("jfPick"); if (jfb) jfb.onclick = () => jobFolderDialog(p, { onDone: () => route() });
       if (qs().jobfolder === "1" && !p.oneDrive && MS.available() && MS.configured()) { history.replaceState(null, "", `#/p/${p.id}`); setTimeout(() => jobFolderDialog(p, { required: true, onDone: () => route() }), 300); }
       document.getElementById("delProj").onclick = async () => {
-        const ok = p.shared ? await ask(`Remove “${p.name}” from this phone?`, "Remove from phone", true, "The team setup and every uploaded walk stay in the job folder. Walks on this phone that aren't backed up will be lost. You can join the job again anytime.")
-          : await ask(`Delete “${p.name}”?`, "Delete project", true, "Removes its drawings, points, walks and photos from this device" + (Sync.enabled ? " and the team server." : "."));
+        const ok = p.shared ? await ask(`Remove “${p.name}” from this phone?`, "Remove from phone", true, "The team setup and every saved walk stay in the job folder. Walks on this phone that aren't saved to OneDrive yet will be lost. You can join the job again anytime.")
+          : await ask(`Delete “${p.name}”?`, "Delete project", true, "Removes its drawings, capture points, walks and photos from this phone" + (Sync.enabled ? " and the team server." : "."));
         if (ok) { await Store.deleteProject(p.id); go("#/"); }
       };
       const rs = document.getElementById("jfRetryShare");
@@ -350,13 +367,13 @@
     const base = file.name.replace(/\.[^.]+$/, "");
     const guess = /([A-Z]{1,2}-?\d{3}[A-Z]?)/i.exec(base);
     s.classList.add("form-pending");
-    s.querySelector(".sheet").innerHTML = `<div class="grab"></div><h2>${pages.length} sheet${pages.length > 1 ? "s" : ""} found</h2>
-      <p class="card-meta" style="margin:-6px 0 12px">Name each sheet. The point prefix starts every label (e.g. <b>L1</b> → L1-01, L1-02…).</p>
+    s.querySelector(".sheet").innerHTML = `<div class="grab"></div><h2>${pages.length} drawing${pages.length > 1 ? "s" : ""} found</h2>
+      <p class="card-meta" style="margin:-6px 0 12px">Name each drawing. The label prefix starts every capture point's label (e.g. <b>L1</b> → L1-01, L1-02…).</p>
       ${pages.map((pg, i) => `<div class="pg-row"><div class="thumb" style="background-image:url('${URL.createObjectURL(pg.thumbBlob)}')"></div><div class="grow">
-        <div class="pg-fields"><label class="field sm"><span>Sheet #</span><input type="text" data-k="number" data-i="${i}" value="${esc(pages.length === 1 && guess ? guess[1].toUpperCase() : `M-${101 + existing + i}`)}"></label>
-        <label class="field sm"><span>Point prefix</span><input type="text" data-k="prefix" data-i="${i}" value="L${existing + i + 1}" maxlength="6"></label></div>
-        <label class="field sm"><span>Sheet name</span><input type="text" data-k="name" data-i="${i}" value="${esc(pages.length === 1 ? base : `${base} — page ${pg.page}`)}"></label></div></div>`).join("")}
-      <div class="btn-row"><button class="btn primary" id="dwgSave" style="flex:1">Save ${pages.length > 1 ? pages.length + " sheets" : "sheet"}</button><button class="btn" data-close>Cancel</button></div>`;
+        <div class="pg-fields"><label class="field sm"><span>Drawing #</span><input type="text" data-k="number" data-i="${i}" value="${esc(pages.length === 1 && guess ? guess[1].toUpperCase() : `M-${101 + existing + i}`)}"></label>
+        <label class="field sm"><span>Label prefix</span><input type="text" data-k="prefix" data-i="${i}" value="L${existing + i + 1}" maxlength="6"></label></div>
+        <label class="field sm"><span>Drawing name</span><input type="text" data-k="name" data-i="${i}" value="${esc(pages.length === 1 ? base : `${base} — page ${pg.page}`)}"></label></div></div>`).join("")}
+      <div class="btn-row"><button class="btn primary" id="dwgSave" style="flex:1">Save ${pages.length > 1 ? pages.length + " drawings" : "drawing"}</button><button class="btn" data-close>Cancel</button></div>`;
     markForm(s);
     s.querySelector("#dwgSave").onclick = async () => {
       const val = (k, i) => s.querySelector(`[data-k="${k}"][data-i="${i}"]`).value.trim();
@@ -366,24 +383,24 @@
       try {
       for (let i = 0; i < pages.length; i++) {
         const pg = pages[i];
-        const rec = await Store.saveSheet({ id: Store.uid(), projectId: p.id, number: val("number", i) || `S-${i + 1}`, name: val("name", i) || "Sheet",
+        const rec = await Store.saveSheet({ id: Store.uid(), projectId: p.id, number: val("number", i) || `S-${i + 1}`, name: val("name", i) || "Drawing",
           prefix: (val("prefix", i) || "P").replace(/[^A-Za-z0-9]/g, "").slice(0, 6) || "P", w: pg.w, h: pg.h, mdW: pg.mdW,
           planBlob: pg.planBlob, planMdBlob: pg.planMdBlob, thumbBlob: pg.thumbBlob, points: [], heading: { mode: "travel", offset: 0 }, created: Date.now(), editedAt: Date.now() });
         first = first || rec; saved.push(rec.id);
       }
       } catch (err) {
         for (const id of saved) await Store._del("sheets", id).catch(() => {});
-        btn.disabled = false; btn.textContent = `Save ${pages.length > 1 ? pages.length + " sheets" : "sheet"}`;
+        btn.disabled = false; btn.textContent = `Save ${pages.length > 1 ? pages.length + " drawings" : "drawing"}`;
         let used = ""; try { const e = await navigator.storage.estimate(); used = ` This app is using ${MB(e.usage)} on this phone.`; } catch (x) {}
         const full = /quota|full|space|abort/i.test(String(err && (err.name + " " + err.message)));
         let m = s.querySelector("#dwgErr"); if (!m) { m = document.createElement("div"); m.id = "dwgErr"; m.className = "notice"; m.style.margin = "10px 0"; btn.parentNode.before(m); }
-        m.innerHTML = full ? `<b>The phone's storage for this app is full.</b>${used} Back up old walks, then free space from each sheet's ⋯ menu (remove originals / remove walk from this phone), and try again.`
+        m.innerHTML = full ? `<b>The phone's storage for this app is full.</b>${used} Save old walks to OneDrive, then free space from each drawing's ⋯ menu (remove originals / remove walk from this phone), and try again.`
           : `<b>Couldn't save the drawing:</b> ${esc((err && err.message) || String(err))}.${used}`;
         return;
       }
       s.remove();
       Shared.schedule(p.id);
-      toast(pages.length > 1 ? `${pages.length} sheets added` : "Sheet added — now drop capture points");
+      toast(pages.length > 1 ? `${pages.length} drawings added` : "Drawing added — now drop capture points");
       go(pages.length === 1 ? `#/p/${p.id}/s/${first.id}/edit` : `#/p/${p.id}`);
       if (pages.length > 1) route();
     };
@@ -403,9 +420,10 @@
       <div class="tool-bar">
         <a class="icon-btn" href="${ctx.up}" aria-label="Back">${I.back}</a>
         <div class="tool-title"><div class="t1">${esc(sheet.number)} · ${esc(sheet.name)}</div><div class="t2">${esc(ctx.project.short || ctx.project.name)} · ${sheet.points.length} capture points${sheet.sample ? " · sample" : ""}</div></div>
+        <button class="save-light" hidden aria-label="Saving status"></button>
         <button class="icon-btn" id="moreBtn" aria-label="More actions">${I.more}</button>
       </div>
-      ${done.length ? `<div class="chips" role="group" aria-label="Walk date">${done.map((w, i) => `<button class="chip" data-i="${i}" aria-pressed="${i === wi}"><span>${walkLabel(w, done)}</span><span class="n">${ctx.count(w.id)}</span>${!Sync.enabled && Store.backedUp(w, ctx.count(w.id)) === false ? '<span class="unsaved" title="Not backed up to OneDrive yet">!</span>' : ""}</button>`).join("")}</div>` : ""}
+      ${done.length ? `<div class="chips" role="group" aria-label="Walk date">${done.map((w, i) => `<button class="chip" data-i="${i}" aria-pressed="${i === wi}"><span>${walkLabel(w, done)}</span><span class="n">${ctx.count(w.id)}</span></button>`).join("")}</div>` : ""}
       <div class="stage-wrap" id="stage">
         <div class="float-ctrls"><button class="fab" id="zIn" aria-label="Zoom in">${I.plus}</button><button class="fab" id="zOut" aria-label="Zoom out">${I.minus}</button><button class="fab" id="zFit" aria-label="Fit drawing">${I.fit}</button></div>
         <div class="hint-card" id="hint"></div>
@@ -423,7 +441,7 @@
       onPin: (p) => {
         const w = done[wi];
         if (p.trail && w) return go(`${ctx.base}/v/${w.id}/t~${p.id}`);
-        if (!w) return toast(ctx.active ? "Finish the walk in progress first, then import photos." : "No walks yet — tap ⋯ → Start walk.");
+        if (!w) return toast(ctx.active ? "Finish the walk in progress first." : "No walks yet — tap Start walk.");
         if (!ctx.has(w.id, p.id)) return toast(`No photo at ${p.label} on ${walkLabel(w, done)}`);
         go(`${ctx.base}/v/${w.id}/${p.id}`);
       }
@@ -457,14 +475,11 @@
       if (w && !w.sample && w.mode !== "photo" && shots.size < Match.effectiveTaps(w.taps).length) actions.push(`<a class="btn" href="${ctx.base}/import/${w.id}">${I.upload} ${w.mode === "video" ? "Import video" : "Import photos"}</a>`);
       if (done.length > 1) actions.push(`<a class="btn" href="${ctx.base}/compare?a=${done[Math.max(0, wi - 1)].id}&b=${w.id}">${I.compare} Compare</a>`);
       const nTrail = w ? (ctx.trails.get(w.id) || []).length : 0;
-      const status = w ? `<div class="h1">${walkLabel(w, done)} · ${ctx.count(w.id)} of ${sheet.points.length} points have photos</div><div class="h2">${nTrail ? `+ ${nTrail} video frames along the route (small dots) · ` : ""}${ctx.count(w.id) ? "Tap <b>▶ View this walk</b>, or any ringed dot to look around there" : "No photos on this walk yet"}${w.sample ? " · sample walk" : ""}</div>`
-        : `<div class="h1">${sheet.points.length ? "No walks yet" : "No capture points yet"}</div><div class="h2">${sheet.points.length ? "Start a walk, log each point, then import the X4 photos." : "Drop numbered points where photos should be taken."}</div>`;
-      const needBk = w && !Sync.enabled && Store.backedUp(w, ctx.count(w.id)) === false;
+      const status = w ? `<div class="h1">${walkLabel(w, done)} · ${ctx.count(w.id)} of ${sheet.points.length} capture points have photos</div><div class="h2">${nTrail ? `+ ${nTrail} video frames along the route (small blue marks) · ` : ""}${ctx.count(w.id) ? "Tap <b>▶ View this walk</b>, or any ringed capture point to look around there" : "No photos on this walk yet"}${w.sample ? " · sample walk" : ""}</div>`
+        : `<div class="h1">${sheet.points.length ? "No walks yet" : "No capture points yet"}</div><div class="h2">${sheet.points.length ? "Start a walk: record with the X4 and tap each capture point as you pass it." : "Drop numbered capture points where photos should be taken."}</div>`;
       const teamHtml = team.length ? `<div class="team-bar"><span>☁ <b>${team.length}</b> team walk${team.length > 1 ? "s" : ""} in OneDrive not on this phone</span><button class="btn sm" id="teamBtn">Show</button></div>` : "";
-      hint.innerHTML = `${needBk ? `<div class="backup-warn"><span>⚠ <b>Not backed up yet.</b> This walk is only on this phone.</span><button class="btn sm" id="bkNow">Back up now</button></div>` : ""}${teamHtml}<div class="grow">${status}</div><div class="hint-actions">${actions.join("")}</div>`;
+      hint.innerHTML = `${teamHtml}<div class="grow">${status}</div><div class="hint-actions">${actions.join("")}</div>`;
       const tb = document.getElementById("teamBtn"); if (tb) tb.onclick = () => teamWalksDialog(ctx, team);
-      const bk = document.getElementById("bkNow");
-      if (bk) bk.onclick = () => backupDialog(ctx, w, { onDone: refreshWalk });
       const sw = document.getElementById("startWalk");
       if (sw) sw.onclick = () => startWalk(ctx);
     }
@@ -486,7 +501,7 @@
     if (q.backup === "1" && done[wi]) {
       history.replaceState(null, "", `${ctx.base}?w=${done[wi].id}`);
       canAutoUpload(ctx.project).then((auto) => {
-        if (auto) { autoBanner("☁ Uploading this walk to OneDrive…"); autoUpload(); }
+        if (auto) { lightBusy("this walk", null); autoUpload(); }
         else setTimeout(() => backupDialog(ctx, done[wi], { afterWalk: true, onDone: refreshWalk }), 350);
       });
     }
@@ -502,28 +517,28 @@
     document.getElementById("moreBtn").onclick = () => {
       const w = done[wi];
       const items = [];
-      if (!ctx.active && sheet.points.length) items.push(`<button class="menu-item" data-a="start">${I.walk}<span>Start walk<small>Log each point as you stand on it</small></span></button>`);
-      if (ctx.editable) items.push(`<a class="menu-item" href="${ctx.base}/edit">${I.pin}<span>Edit capture points<small>${sheet.points.length} points · add, move, reorder</small></span></a>`);
+      if (!ctx.active && sheet.points.length) items.push(`<button class="menu-item" data-a="start">${I.walk}<span>Start walk<small>360 video, iPhone photos or X4 photos</small></span></button>`);
+      if (ctx.editable) items.push(`<a class="menu-item" href="${ctx.base}/edit">${I.pin}<span>Edit capture points<small>${sheet.points.length} capture points · add, move, reorder</small></span></a>`);
       if (w && !w.sample && w.mode !== "photo") items.push(`<a class="menu-item" href="${ctx.base}/import/${w.id}">${I.upload}<span>${w.mode === "video" ? "Import video" : "Import photos"}<small>For the ${walkLabel(w, done)} walk</small></span></a>`);
-      if (done.length > 1) items.push(`<a class="menu-item" href="${ctx.base}/compare${w ? `?a=${done[Math.max(0, wi - 1)].id}&b=${w.id}` : ""}">${I.compare}<span>Compare walks<small>Same point, two dates, side by side</small></span></a>`);
-      if (w) items.push(`<button class="menu-item" data-a="export">${I.share}<span>Back up walk file<small>One file with the drawing, dots and photos → save it to OneDrive</small></span></button>`);
+      if (done.length > 1) items.push(`<a class="menu-item" href="${ctx.base}/compare${w ? `?a=${done[Math.max(0, wi - 1)].id}&b=${w.id}` : ""}">${I.compare}<span>Compare walks<small>Same capture point, two dates, side by side</small></span></a>`);
+      if (w) items.push(`<button class="menu-item" data-a="export">${I.share}<span>Save this walk<small>One file with the drawing, capture points and photos → the job's OneDrive folder</small></span></button>`);
       const bkd = w && !w.sample && Store.backedUp(w, ctx.count(w.id));
-      if (w && !w.sample && !Sync.enabled && bkd && w.exportedOriginals) items.push(`<button class="menu-item" data-a="droporig">${I.trash}<span>Free up space: remove originals<small>Keeps the photos for viewing; full-size originals stay in your OneDrive backup</small></span></button>`);
-      if (w && !w.sample && !Sync.enabled && bkd) items.push(`<button class="menu-item" data-a="removewalk">${I.trash}<span>Free up space: remove walk from this phone<small>It's backed up — open the walk file again anytime</small></span></button>`);
+      if (w && !w.sample && !Sync.enabled && bkd && w.exportedOriginals) items.push(`<button class="menu-item" data-a="droporig">${I.trash}<span>Free up space: remove originals<small>Keeps the photos for viewing; full-size originals stay in the walk saved to OneDrive</small></span></button>`);
+      if (w && !w.sample && !Sync.enabled && bkd) items.push(`<button class="menu-item" data-a="removewalk">${I.trash}<span>Free up space: remove walk from this phone<small>It's saved to OneDrive — open it again anytime</small></span></button>`);
       items.push(`<button class="menu-item" data-a="import">${I.file}<span>Open a walk file<small>Add a walk someone shared</small></span></button>`);
-      if (w && !w.sample) items.push(`<button class="menu-item" data-a="delwalk" style="color:var(--danger)">${I.trash}<span>Delete this walk<small>${walkLabel(w, done)} · ${ctx.count(w.id)} points with photos</small></span></button>`);
-      if (ctx.editable) items.push(`<button class="menu-item" data-a="delsheet" style="color:var(--danger)">${I.trash}<span>Delete sheet<small>Drawing, points and all walks</small></span></button>`);
-      const s = sheetModal(items.join("") + `<div style="height:6px"></div><button class="btn" style="width:100%" data-close>Close</button>`, "Sheet actions");
+      if (w && !w.sample) items.push(`<button class="menu-item" data-a="delwalk" style="color:var(--danger)">${I.trash}<span>Delete this walk<small>${walkLabel(w, done)} · ${ctx.count(w.id)} capture points with photos</small></span></button>`);
+      if (ctx.editable) items.push(`<button class="menu-item" data-a="delsheet" style="color:var(--danger)">${I.trash}<span>Delete drawing<small>The drawing, its capture points and all walks</small></span></button>`);
+      const s = sheetModal(items.join("") + `<div style="height:6px"></div><button class="btn" style="width:100%" data-close>Close</button>`, "Drawing actions");
       s.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-a]"); if (e.target.closest("a")) s.remove(); if (!b) return;
         s.remove();
         if (b.dataset.a === "start") startWalk(ctx);
         if (b.dataset.a === "export") backupDialog(ctx, w, { onDone: refreshWalk });
-        if (b.dataset.a === "droporig" && await ask("Remove full-size originals from this phone?", "Remove originals", true, "The photos stay viewable here. The originals stay in the walk file you saved to OneDrive.")) { await Store.dropOriginals(w.id); toast("Originals removed from this phone"); }
-        if (b.dataset.a === "removewalk" && await ask(`Remove the ${walkLabel(w, done)} walk from this phone?`, "Remove from phone", true, "It's backed up. To see it again, open the walk file from OneDrive.")) { await Store.deleteWalk(w.id); go(ctx.base, true); route(); }
+        if (b.dataset.a === "droporig" && await ask("Remove full-size originals from this phone?", "Remove originals", true, "The photos stay viewable here. The originals stay in the walk saved to OneDrive.")) { await Store.dropOriginals(w.id); toast("Originals removed from this phone"); }
+        if (b.dataset.a === "removewalk" && await ask(`Remove the ${walkLabel(w, done)} walk from this phone?`, "Remove from phone", true, "It's saved to OneDrive. To see it again, open it from OneDrive.")) { await Store.deleteWalk(w.id); go(ctx.base, true); route(); }
         if (b.dataset.a === "import") openWalkHelp();
         if (b.dataset.a === "delwalk" && await ask(`Delete the ${walkLabel(w, done)} walk?`, "Delete walk", true, "Its photos are removed from this device.")) { await Store.deleteWalk(w.id); go(ctx.base, true); route(); }
-        if (b.dataset.a === "delsheet" && await ask(`Delete ${sheet.number}?`, "Delete sheet", true, "Removes the drawing, its points and every walk.")) { await Store.deleteSheet(sheet.id, true); Shared.schedule(ctx.project.id); go(ctx.up); }
+        if (b.dataset.a === "delsheet" && await ask(`Delete ${sheet.number}?`, "Delete drawing", true, "Removes the drawing, its capture points and every walk.")) { await Store.deleteSheet(sheet.id, true); Shared.schedule(ctx.project.id); go(ctx.up); }
       });
     };
     cleanup = () => pv.destroy();
@@ -537,9 +552,11 @@
       return jobFolderDialog(proj, { required: true, onDone: () => { ctx.project = proj; route(); }, onSkip: () => startWalk(ctx) });
     }
     const s = sheetModal(`<h2>How are you shooting?</h2>
-      <button class="mode-opt" data-m="360">${I.camera}<span><b>360 camera (Insta360 X4)</b><small>Tap “I'm at” on the phone, press the camera shutter. Import the photos after the walk — they're placed by time.</small></span></button>
-      <button class="mode-opt" data-m="video">${I.camera}<span><b>360 video (X4 timelapse)</b><small>Record the whole walk as one video. Tap each dot as you pass it. Afterwards, pick the video and the app pulls the photos out — no exporting photo by photo.</small></span></button>
-      <button class="mode-opt" data-m="photo">${I.camera}<span><b>iPhone photos</b><small>Your phone's camera opens at each point. Photos are saved to the point instantly — nothing to import.</small></span></button>
+      <button class="mode-opt rec" data-m="video">${I.camera}<span><b>360 video walk <em class="mode-tag">Recommended</em></b><small>Insta360 X4 in timelapse mode. Start recording, tap each capture point as you pass it, stop. Then pick the video — the photos land on the drawing by themselves.</small></span></button>
+      <button class="mode-opt" data-m="photo">${I.camera}<span><b>iPhone photos</b><small>No 360 camera. Your phone's camera opens at each capture point and the photo is saved there instantly.</small></span></button>
+      <details class="mode-more"><summary>More options</summary>
+        <button class="mode-opt" data-m="360">${I.camera}<span><b>X4 photo by photo</b><small>Tap “I'm at” and press the camera shutter at each capture point, then export and import the photos (placed in the order you took them).</small></span></button>
+      </details>
       <button class="btn" style="width:100%;margin-top:6px" data-close>Cancel</button>`, "Start walk");
     s.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-m]"); if (!b) return; s.remove();
@@ -561,7 +578,7 @@
     }
     const ctx = await sheetCtx(pid, sid);
     if (!ctx) return notFound();
-    if (!ctx.editable) { toast("Sample sheets can't be edited"); return go(ctx.base, true); }
+    if (!ctx.editable) { toast("Sample drawings can't be edited"); return go(ctx.base, true); }
     document.body.classList.add("fullscreen");
     let sheet = await Store.rawSheet(sid);
     let pts = sheet.points.map((p) => ({ ...p }));
@@ -576,7 +593,7 @@
       </div>
       <div class="chips edit-bar">
         <label class="prefix-field"><span>Prefix</span><input type="text" id="prefix" value="${esc(prefix)}" maxlength="6" autocomplete="off"></label>
-        <button class="chip" id="addMode" aria-pressed="${adding}">${I.plus}<span>Add points</span></button>
+        <button class="chip" id="addMode" aria-pressed="${adding}">${I.plus}<span>Add capture points</span></button>
         <button class="chip" id="renum"><span>Renumber in order</span></button>
         <span class="chip-note" id="count"></span>
       </div>
@@ -602,8 +619,8 @@
         const n = q ? walksAt(q.id) : 0;
         if (q && from && n && !okMoved.has(q.id)) {
           // moving a point that already has photos: usually you want a NEW dot (keeps old/new comparisons honest)
-          const c = await choose(`${q.label} already has photos`, `It has photos from ${n} walk${n > 1 ? "s" : ""}, taken at its old spot. For photos at a new spot, add a new dot so “compare” stays apples-to-apples. Only move ${q.label} if it was in the wrong place.`,
-            [["new", "Add a new dot here instead", "primary"], ["move", `Move ${q.label} (it was in the wrong place)`, ""]]);
+          const c = await choose(`${q.label} already has photos`, `It has photos from ${n} walk${n > 1 ? "s" : ""}, taken where it is now. For photos somewhere else, add a new capture point so “compare” stays apples-to-apples. Only move ${q.label} if it was in the wrong place.`,
+            [["new", "Add a new capture point here instead", "primary"], ["move", `Move ${q.label} (it was in the wrong place)`, ""]]);
           if (c === "new") {
             const np = { id: Store.uid(), label: `${prefix}-${pad2(nextNum())}`, x: q.x, y: q.y };
             q.x = from.x; q.y = from.y; pts.push(np); sel = np.id; save(); render(); toast(`${np.label} added — ${q.label} stays where it was`); return;
@@ -620,12 +637,12 @@
     function save() {
       const snap = { points: pts.map((p) => ({ ...p })), prefix, editedAt: Date.now() };
       saving = saving.then(() => Store.updateSheet(sid, snap)).then((r) => { sheet = r; Shared.schedule(pid); })
-        .catch((e) => toast("Couldn't save the points: " + (e.message || e), 5000));
+        .catch((e) => toast("Couldn't save the capture points: " + (e.message || e), 5000));
     }
     function render() {
       pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, style: p.id === sel ? "sel" : undefined })));
       pv.setRoute(pts.map((p) => [p.x, p.y]), "#f26b1d");
-      document.getElementById("count").textContent = `${pts.length} point${pts.length === 1 ? "" : "s"}`;
+      document.getElementById("count").textContent = `${pts.length} capture point${pts.length === 1 ? "" : "s"}`;
       document.getElementById("addMode").setAttribute("aria-pressed", adding);
       const hint = document.getElementById("hint");
       const sp = pts.find((p) => p.id === sel);
@@ -637,16 +654,16 @@
         document.getElementById("pDn").onclick = () => { pts.splice(i, 1); pts.splice(i + 1, 0, sp); save(); render(); };
         document.getElementById("pDel").onclick = () => { pts.splice(i, 1); sel = pts[Math.max(0, i - 1)] ? pts[Math.max(0, i - 1)].id : null; save(); render(); };
       } else {
-        hint.innerHTML = `<div class="grow"><div class="h1">${adding ? `Tap the drawing to add ${esc(prefix)}-${pad2(nextNum())}` : "Tap a point to select it"}</div>
-          <div class="h2">Points are walked in order (orange line). Drag a point to move it.</div></div>`;
+        hint.innerHTML = `<div class="grow"><div class="h1">${adding ? `Tap the drawing to add ${esc(prefix)}-${pad2(nextNum())}` : "Tap a capture point to select it"}</div>
+          <div class="h2">Capture points are walked in order (orange line). Drag one to move it.</div></div>`;
       }
     }
     render();
     document.getElementById("addMode").onclick = () => { adding = !adding; render(); };
     document.getElementById("prefix").onchange = (e) => { prefix = e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 6) || "P"; e.target.value = prefix; save(); render(); };
     document.getElementById("renum").onclick = async () => {
-      if (ctx.walks.length && !(await ask("Renumber all points?", "Renumber", false, "Labels change to match the walk order. Update any stickers on site to match."))) return;
-      pts.forEach((p, i) => (p.label = `${prefix}-${pad2(i + 1)}`)); save(); render(); toast("Points renumbered");
+      if (ctx.walks.length && !(await ask("Renumber all capture points?", "Renumber", false, "Labels change to match the walk order. Update any stickers on site to match."))) return;
+      pts.forEach((p, i) => (p.label = `${prefix}-${pad2(i + 1)}`)); save(); render(); toast("Capture points renumbered");
     };
     document.getElementById("zIn").onclick = () => pv.zoomAt(1.8, pv.vw / 2, pv.vh / 2, true);
     document.getElementById("zOut").onclick = () => pv.zoomAt(1 / 1.8, pv.vw / 2, pv.vh / 2, true);
@@ -679,7 +696,7 @@
     const startMotion = () => { // must run inside a tap (iPhone asks for permission)
       if (!motion || motion.on || motionAsked) return;
       motionAsked = true;
-      motion.start().then((ok) => { if (!ok) toast("Motion sensors are off, so photos between dots are spaced by time instead of your steps.", 4500); render(false); });
+      motion.start().then((ok) => { if (!ok) toast("Motion sensors are off, so photos between capture points are spaced by time instead of your steps.", 4500); render(false); });
     };
     let photos = new Map(); // pointId -> [shot]
     async function loadPhotos() { photos = new Map(); for (const s of (await Store.shots(walk.id)).filter((s) => s.kind === "photo")) { if (!photos.has(s.pointId)) photos.set(s.pointId, []); photos.get(s.pointId).push(s); } }
@@ -691,7 +708,7 @@
         <span class="wake" id="wake"></span>
       </div>
       ${ctx.project.sample ? "" : `<div class="job-strip">${ctx.project.job ? `<b>Job ${esc(ctx.project.job)}</b> · ` : ""}${esc(ctx.project.name)}</div>`}
-      <div class="stage-wrap" id="stage"><div class="float-ctrls cap-ctrls"><button class="fab" id="zIn" aria-label="Zoom in">${I.plus}</button><button class="fab" id="zOut" aria-label="Zoom out">${I.minus}</button><button class="fab" id="zFit" aria-label="Show all points">${I.fit}</button></div></div>
+      <div class="stage-wrap" id="stage"><div class="float-ctrls cap-ctrls"><button class="fab" id="zIn" aria-label="Zoom in">${I.plus}</button><button class="fab" id="zOut" aria-label="Zoom out">${I.minus}</button><button class="fab" id="zFit" aria-label="Show all capture points">${I.fit}</button></div></div>
       <div class="cap-panel">
         <div class="cap-last" id="last" aria-live="polite"></div>
         <div class="cap-thumbs" id="thumbs"></div>
@@ -732,11 +749,11 @@
       const curPhotos = cur ? photos.get(cur.id) || [] : [];
       if (photoMode) {
         btn.classList.toggle("disabled", !cur || busy);
-        btn.querySelector(".big").textContent = busy ? "Saving photo…" : cur ? (curPhotos.length ? `Another photo at ${cur.label}` : `Take photo at ${cur.label}`) : "All points done";
-        btn.querySelector(".small").textContent = busy ? "One moment" : cur ? (curPhotos.length ? `${curPhotos.length} saved here · tap “Next” when done` : "Opens your camera · photo saves to this point") : "Tap “End walk” when you're finished";
+        btn.querySelector(".big").textContent = busy ? "Saving photo…" : cur ? (curPhotos.length ? `Another photo at ${cur.label}` : `Take photo at ${cur.label}`) : "All capture points done";
+        btn.querySelector(".small").textContent = busy ? "One moment" : cur ? (curPhotos.length ? `${curPhotos.length} saved here · tap “Next” when done` : "Opens your camera · the photo saves to this capture point") : "Tap “End walk” when you're finished";
       } else if (videoMode && !recording()) { btn.innerHTML = `<span class="big">● Camera is recording</span><span class="small">Press record on the X4, then tap this right away</span>`; btn.disabled = false; btn.classList.add("rec"); }
       else if (cur) { btn.classList.remove("rec"); btn.innerHTML = `<span class="big">I'm at ${esc(cur.label)}</span><span class="small">${tm.has(cur.id) ? "Already logged — tap again to re-log" : videoMode ? "Tap as you pass it — keep walking" : "Tap, then press the camera shutter"}</span>`; btn.disabled = false; }
-      else { btn.innerHTML = `<span class="big">All points done</span><span class="small">Tap “End walk” when you're finished</span>`; btn.disabled = true; }
+      else { btn.innerHTML = `<span class="big">All capture points done</span><span class="small">Tap “End walk” when you're finished</span>`; btn.disabled = true; }
       const pb = document.getElementById("phoneBtn"); if (pb) pb.classList.toggle("disabled", !cur || busy);
       document.getElementById("back").disabled = walk.cursor <= 0;
       const sk = document.getElementById("skip");
@@ -748,8 +765,8 @@
       document.querySelectorAll("#thumbs [data-del]").forEach((b) => b.onclick = async () => { if (await ask("Delete this photo?", "Delete", true)) { await Store.deleteShot(b.dataset.del); await loadPhotos(); render(false); } });
       const lastTap = walk.log[walk.log.length - 1];
       const lp = lastTap && pts.find((p) => p.id === lastTap.pointId);
-      const msg = videoMode && !recording() ? "Start recording on the camera first." : videoMode && (!lastTap || !lp) ? `<span class="ok">●</span> Recording since ${fmtTime(walk.rec.start)} — tap each dot as you pass it.`
-        : !lastTap || !lp ? (photoMode ? "Stand on the highlighted point and take a photo." : "Stand on the highlighted point, then tap the big button.")
+      const msg = videoMode && !recording() ? "Start recording on the camera first." : videoMode && (!lastTap || !lp) ? `<span class="ok">●</span> Recording since ${fmtTime(walk.rec.start)} — tap each capture point as you pass it.`
+        : !lastTap || !lp ? (photoMode ? "Stand on the highlighted capture point and take a photo." : "Stand on the highlighted capture point, then tap the big button.")
         : lastTap.type === "skip" ? `${esc(lp.label)} skipped`
         : lastTap.type === "photo" ? `<span class="ok">✓</span> Photo saved to ${esc(lp.label)} at ${fmtTime(lastTap.t)}`
         : `<span class="ok">✓</span> ${esc(lp.label)} logged at ${fmtTime(lastTap.t)}`;
@@ -757,11 +774,11 @@
       if (follow && cur) pv.centerOn(cur.x, cur.y, Math.max(pv.s, pv.fitScale() * 1.5), true);
     }
     async function logPoint(p) {
+      haptic(); // first, while it's still part of the tap (iPhone only plays it then)
       const t = Date.now();
       walk.taps.push({ pointId: p.id, t }); walk.log.push({ type: "tap", pointId: p.id, t });
       walk.cursor = pts.indexOf(p) + 1;
       await persist();
-      if (navigator.vibrate) navigator.vibrate(40);
       const btn = document.getElementById("here");
       btn.classList.add("flash"); setTimeout(() => btn.classList.remove("flash"), 450);
       render(true);
@@ -783,7 +800,7 @@
         if (photoMode && !walk.taps.some((x) => x.pointId === p.id)) walk.taps.push({ pointId: p.id, t });
         walk.log.push({ type: "photo", pointId: p.id, t });
         await persist(); await loadPhotos();
-        if (navigator.vibrate) navigator.vibrate(40);
+        haptic();
         const btn = document.getElementById("here"); btn.classList.add("flash"); setTimeout(() => btn.classList.remove("flash"), 450);
       } catch (err) { toast("Couldn't save that photo: " + (err.message || err), 4000); }
       busy = false; render(false);
@@ -791,7 +808,7 @@
     function pointMenu(pin) {
       const p = pts.find((q) => q.id === pin.id); if (!p) return;
       const s = sheetModal(`<h2>${esc(p.label)}</h2><p class="card-meta" style="margin:-6px 0 14px">Stop ${pts.indexOf(p) + 1} of ${pts.length}${photos.has(p.id) ? ` · ${photos.get(p.id).length} photo${photos.get(p.id).length > 1 ? "s" : ""}` : ""}</p>
-        <div class="btn-row" style="flex-direction:column">${photoMode ? "" : `<button class="btn primary" data-a="log">I'm at ${esc(p.label)} now</button>`}<button class="btn ${photoMode ? "primary" : ""}" data-a="next">${photoMode ? `Go to ${esc(p.label)}` : "Make it the next point"}</button><button class="btn" data-close>Cancel</button></div>`, p.label);
+        <div class="btn-row" style="flex-direction:column">${photoMode ? "" : `<button class="btn primary" data-a="log">I'm at ${esc(p.label)} now</button>`}<button class="btn ${photoMode ? "primary" : ""}" data-a="next">${photoMode ? `Go to ${esc(p.label)}` : "Make it the next capture point"}</button><button class="btn" data-close>Cancel</button></div>`, p.label);
       s.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-a]"); if (!b) return; s.remove();
         if (b.dataset.a === "log") { startMotion(); logPoint(p); }
@@ -800,7 +817,7 @@
     }
     if (!photoMode) document.getElementById("here").onclick = async () => {
       startMotion();
-      if (videoMode && !recording()) { walk.rec = { start: Date.now() }; walk.log.push({ type: "rec-start", t: walk.rec.start }); await persist(); if (navigator.vibrate) navigator.vibrate(60); return render(false); }
+      if (videoMode && !recording()) { haptic(); walk.rec = { start: Date.now() }; walk.log.push({ type: "rec-start", t: walk.rec.start }); await persist(); return render(false); }
       const p = pts[walk.cursor]; if (p) logPoint(p);
     };
     document.getElementById("skip").onclick = async () => {
@@ -811,13 +828,13 @@
     document.getElementById("back").onclick = async () => { walk.cursor = Math.max(0, walk.cursor - 1); await persist(); render(true); };
     document.getElementById("end").onclick = async () => {
       const n = photoMode ? pts.filter((p) => photos.has(p.id)).length : tapped().size;
-      const detail = photoMode ? `${n} of ${pts.length} points have photos. They're already on the plan.` : videoMode ? `${n} of ${pts.length} dots tapped. Press STOP on the camera, then tap the button below right away.` : `${n} of ${pts.length} points logged. Next: export the photos from the Insta360 app and import them.`;
+      const detail = photoMode ? `${n} of ${pts.length} capture points have photos. They're already on the drawing.` : videoMode ? `${n} of ${pts.length} capture points tapped. Press STOP on the camera, then tap the button below right away.` : `${n} of ${pts.length} capture points logged. Next: export the photos from the Insta360 app and import them.`;
       if (videoMode && !recording()) return toast("Start recording first (tap “Camera is recording”).");
       if (!(await ask(videoMode ? "Stop the camera" : "End this walk?", videoMode ? "Camera stopped — end walk" : "End walk", false, detail))) return;
       walk.status = "done"; walk.endedAt = Date.now();
       if (videoMode) { walk.rec = { ...walk.rec, end: walk.endedAt }; walk.log.push({ type: "rec-end", t: walk.endedAt }); walk.steps = motion.steps.slice(); walk.compass = motion.compass.slice(); motion.stop(); }
       await Store.saveWalk(walk);
-      if (photoMode) { toast(`Walk saved · ${n} point${n === 1 ? "" : "s"} photographed`); go(`${ctx.base}?w=${walk.id}${Sync.enabled ? "" : "&backup=1"}`, true); }
+      if (photoMode) { toast(`Walk saved · ${n} capture point${n === 1 ? "" : "s"} photographed`); go(`${ctx.base}?w=${walk.id}${Sync.enabled ? "" : "&backup=1"}`, true); }
       else go(`${ctx.base}/import/${walk.id}`, true);
     };
     // keep the screen awake
@@ -855,15 +872,15 @@
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
     const mot = { steps: walk.steps || [], compass: walk.compass || [] }; // the phone's step counter + compass from the walk
     shell(`<h1 class="page-title">Import video</h1>
-      <p class="page-sub">${esc(ctx.sheet.number)} · walk of ${fmtDate(walk.date)} · ${taps.length} dot${taps.length === 1 ? "" : "s"} tapped${rec.start && rec.end ? ` · recorded ${mmss((rec.end - rec.start) / 1000)}` : ""}</p>
+      <p class="page-sub">${esc(ctx.sheet.number)} · walk of ${fmtDate(walk.date)} · ${taps.length} capture point${taps.length === 1 ? "" : "s"} tapped${rec.start && rec.end ? ` · recorded ${mmss((rec.end - rec.start) / 1000)}` : ""}</p>
       <div id="imp"></div>`, { back: `${ctx.base}?w=${walk.id}` });
     const box = document.getElementById("imp");
     if (!rec.start || !rec.end) { box.innerHTML = `<div class="notice">This walk has no recording start/stop times, so the video can't be lined up. Start a new <b>360 video</b> walk and tap “Camera is recording” when you press record.</div>`; return; }
-    if (!taps.length) { box.innerHTML = `<div class="notice">No dots were tapped during this walk, so there's nothing to place.</div>`; return; }
+    if (!taps.length) { box.innerHTML = `<div class="notice">No capture points were tapped during this walk, so there's nothing to place.</div>`; return; }
     box.innerHTML = `<div class="card" style="padding:16px">
         <ol class="steps-list"><li><b>Insta360 app:</b> open this walk's video → <b>Export</b> as a <b>360° video (MP4)</b>. Don't trim it.</li><li>On a phone, export at <b>4K or 5.7K</b> (8K can be too much for a phone; fine on a laptop).</li><li>Tap <b>Choose video</b> and pick it.</li></ol>
         <label class="btn primary big-btn" style="cursor:pointer">${I.upload} Choose video<input type="file" id="vpick" accept="video/*,.mp4,.mov" hidden></label>
-        <p class="card-meta" style="margin-top:10px">Works on a phone or a laptop. The photos are made right here — the video itself isn't uploaded.</p></div>`;
+        <p class="card-meta" style="margin-top:10px">Works on a phone or a laptop. The photos are made right here — the video itself isn't stored.</p></div>`;
     document.getElementById("vpick").onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ""; if (!f) return;
       box.innerHTML = `<div class="card" style="padding:16px"><b>Opening ${esc(f.name)} (${MB(f.size)})…</b><div class="vi-peek" id="vHost" style="margin-top:10px"></div>
@@ -877,9 +894,9 @@
       const real = (rec.end - rec.start) / 1000, scale = real / src.dur;
       let offset = (walk.video && walk.video.offset) || 0, every = 3, check = 0, tok = 0;
       const speed = scale > 1.4 ? `timelapse — each second of video covers about ${scale.toFixed(scale < 10 ? 1 : 0)} s of walking` : "normal speed";
-      const warn = scale < 0.85 ? `<div class="notice" style="margin-bottom:10px">The video (${mmss(src.dur)}) is longer than the recorded walk (${mmss(real)}). The camera was probably started before you tapped “Camera is recording”, or stopped after you ended the walk. Use the nudge buttons to line up the first dot.</div>` : "";
+      const warn = scale < 0.85 ? `<div class="notice" style="margin-bottom:10px">The video (${mmss(src.dur)}) is longer than the recorded walk (${mmss(real)}). The camera was probably started before you tapped “Camera is recording”, or stopped after you ended the walk. Use the nudge buttons to line up the first capture point.</div>` : "";
       box.innerHTML = `${warn}<div class="card" style="padding:16px">
-          <label class="field"><span>Photos between dots</span><select id="vEvery"><option value="2">Every 2 seconds of walking</option><option value="3" selected>Every 3 seconds of walking</option><option value="5">Every 5 seconds of walking</option><option value="0">None — dot photos only</option></select></label>
+          <label class="field"><span>Photos between capture points</span><select id="vEvery"><option value="2">Every 2 seconds of walking</option><option value="3" selected>Every 3 seconds of walking</option><option value="5">Every 5 seconds of walking</option><option value="0">None — capture point photos only</option></select></label>
           <p class="card-meta" id="vEst"></p>
           <button class="btn primary big-btn" id="vGo">${I.check} Make the photos</button>
           <p class="card-meta" style="margin-top:8px">Keep this screen open while it works. Video ${mmss(src.dur)} · walk ${mmss(real)} · ${speed}.</p></div>
@@ -895,7 +912,7 @@
       box.querySelector("#vPeek").prepend(src.video); // the video itself is the preview (iPhone only reads videos that are on screen)
       const est = () => {
         const n = VideoWalk.plan(allTaps, rec, posOf, every || 1e9, mot).frames.length;
-        box.querySelector("#vEst").textContent = `${taps.length} dot photo${taps.length === 1 ? "" : "s"}${every ? ` + about ${n - taps.length} along the route` : ""} · about ${MB(taps.length * 1.6e6 + (n - taps.length) * 0.7e6)} on this phone.`;
+        box.querySelector("#vEst").textContent = `${taps.length} capture point photo${taps.length === 1 ? "" : "s"}${every ? ` + about ${n - taps.length} along the route` : ""} · about ${MB(taps.length * 1.6e6 + (n - taps.length) * 0.7e6)} on this phone.`;
       };
       const show = async () => {
         const my = ++tok; load.hidden = false;
@@ -955,7 +972,7 @@
         await Store.saveWalk({ ...raw, video: { name: file.name, size: file.size, dur: src.dur, scale, offset, every, facing: fc.facing, turns: fc.turns, c: fc.c, still, placed }, heading: { mode: "travel", offset: 0 }, changedAt: Date.now() });
         src.close(); if (lock) lock.release().catch(() => {});
         const nRoute = kept.length - taps.length;
-        toast(`${kept.length} photos placed: ${taps.length} at dots${nRoute > 0 ? `, ${nRoute} along the route` : ""}${still ? ` (${still} skipped — standing still)` : ""}`, 5000);
+        toast(`${kept.length} photos placed: ${taps.length} at capture points${nRoute > 0 ? `, ${nRoute} along the route` : ""}${still ? ` (${still} skipped — standing still)` : ""}`, 5000);
         go(`${ctx.base}?w=${walk.id}${Sync.enabled ? "" : "&backup=1"}`, true);
       } catch (err) {
         for (const id of made) await Store._del("shots", id).catch(() => {});
@@ -976,7 +993,7 @@
     if (walk.mode === "video") return videoImportPage(ctx, walk);
     const pts = ctx.sheet.points, ptById = new Map(pts.map((p) => [p.id, p]));
     shell(`<h1 class="page-title">Import photos</h1>
-      <p class="page-sub">${esc(ctx.sheet.number)} · ${esc(ctx.sheet.name)} · walk of ${fmtDate(walk.date)} · ${Match.effectiveTaps(walk.taps).length} points logged</p>
+      <p class="page-sub">${esc(ctx.sheet.number)} · ${esc(ctx.sheet.name)} · walk of ${fmtDate(walk.date)} · ${Match.effectiveTaps(walk.taps).length} capture points logged</p>
       <div id="imp"></div>`, { back: `${ctx.base}?w=${walk.id}` });
     const box = document.getElementById("imp");
     const buf = memory.importBuf && memory.importBuf.walkId === wid ? memory.importBuf : null;
@@ -1036,7 +1053,7 @@
           ${B.rejected.length ? `<div class="notice" style="margin-bottom:12px"><b>${B.rejected.length} file${B.rejected.length > 1 ? "s" : ""} skipped:</b> ${B.rejected.map((r) => `${esc(r.name)}${r.error ? " (couldn't read it)" : ` isn't a 360° photo (${r.width}×${r.height}, needs 2:1)`}`).join("; ")}</div>` : ""}
           <div class="review-sum">
             <span class="stat ok"><b>${B.assign.size}</b> placed</span>
-            ${notTapped.length ? `<span class="stat warn"><b>${notTapped.length}</b> skipped point${notTapped.length > 1 ? "s" : ""}</span>` : ""}
+            ${notTapped.length ? `<span class="stat warn"><b>${notTapped.length}</b> skipped capture point${notTapped.length > 1 ? "s" : ""}</span>` : ""}
             ${noPhoto.length ? `<span class="stat warn"><b>${noPhoto.length}</b> logged, no photo</span>` : ""}
             ${extras.length ? `<span class="stat warn"><b>${extras.length}</b> extra photo${extras.length > 1 ? "s" : ""}</span>` : ""}
             ${low ? `<span class="stat warn"><b>${low}</b> check time</span>` : ""}
@@ -1047,7 +1064,7 @@
               <div class="off-btns">${res.mode === "order" ? "" : `<button class="btn sm" data-o="-10">−10s</button><button class="btn sm" data-o="-1">−1</button><button class="btn sm" data-o="1">+1</button><button class="btn sm" data-o="10">+10s</button>`}
               <button class="btn sm" id="mode">${res.mode === "order" ? "Match by time" : "Match by order"}</button>${B.opts.offsetSec != null || B.opts.mode ? '<button class="btn sm" id="auto">Auto</button>' : ""}</div></div>
           </div>
-          <p class="card-meta" style="margin:10px 2px">${selected ? "<b>Now tap the point this photo belongs to.</b>" : "Tap a photo, then tap a point to move it there."}</p>
+          <p class="card-meta" style="margin:10px 2px">${selected ? "<b>Now tap the capture point this photo belongs to.</b>" : "Tap a photo, then tap a capture point to move it there."}</p>
           <div class="review-list">${pts.map((p) => {
             const k = B.assign.get(p.id), ph = k && photoBy.get(k), m = B.meta.get(p.id);
             const flags = [];
@@ -1061,7 +1078,7 @@
               <span class="rv-meta">${effT.has(p.id) ? `Tapped ${fmtTime(effT.get(p.id))}` : "Not logged"}${dt != null ? ` · photo ${dt >= 0 ? "+" : ""}${dt}s` : ""}<br>${flags.join(" ")}</span>
               ${ph ? `<button class="icon-btn sm" data-rm="${p.id}" aria-label="Remove photo from ${esc(p.label)}">${I.close}</button>` : ""}</div>`;
           }).join("")}</div>
-          ${extras.length ? `<div class="section-title">Not placed (${extras.length})</div><div class="extras">${extras.map((p) => `<button class="rv-thumb lg${selected === p.key ? " sel" : ""}" data-k="${p.key}" style="background-image:url('${p.thumb}')"><span>${p.takenAt ? fmtTime(p.takenAt) : esc(p.name)}</span></button>`).join("")}</div><p class="card-meta">Extra photos aren't saved unless you move them onto a point.</p>` : ""}
+          ${extras.length ? `<div class="section-title">Not placed (${extras.length})</div><div class="extras">${extras.map((p) => `<button class="rv-thumb lg${selected === p.key ? " sel" : ""}" data-k="${p.key}" style="background-image:url('${p.thumb}')"><span>${p.takenAt ? fmtTime(p.takenAt) : esc(p.name)}</span></button>`).join("")}</div><p class="card-meta">Extra photos aren't saved unless you move them onto a capture point.</p>` : ""}
           <div class="save-bar"><button class="btn primary big-btn" id="save" ${B.assign.size ? "" : "disabled"}>${I.check} Save ${B.assign.size} photo${B.assign.size === 1 ? "" : "s"} to the plan</button>
             <label class="btn" style="cursor:pointer">${I.plus} Add more photos<input type="file" id="more" accept="image/jpeg,image/*" multiple hidden></label></div>`;
         box.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => { B.opts = { offsetSec: (res.offsetSec || 0) + +b.dataset.o }; B.assign = null; review(B); });
@@ -1099,7 +1116,7 @@
   function jobFolderCard(p) {
     const jf = p.oneDrive && p.oneDrive.jobFolder;
     if (!MS.available()) return jf ? `<div class="section-title">Job folder</div><div class="card jf-card"><b>${esc(jf.name)}</b><small>${esc(jf.path || "")}</small><p class="card-meta">Walks save to its “SiteWalk 360” folder (set in the installed app).</p></div>` : "";
-    if (!MS.configured()) return `<div class="section-title">Job folder</div><div class="card jf-card"><p class="card-meta">Microsoft sign-in isn't set up yet (About → Microsoft OneDrive), so walks can't go to the job file automatically.</p></div>`;
+    if (!MS.configured()) return `<div class="section-title">Job folder</div><div class="card jf-card"><p class="card-meta">Microsoft sign-in isn't set up yet (Settings → Microsoft OneDrive), so walks can't go to the job file automatically.</p></div>`;
     if (!jf && p.skipFolder) return `<div class="section-title">Job folder</div><div class="card jf-card"><b>${I.folder} Testing without OneDrive</b><p class="card-meta">Walks stay on this phone. Back them up with <b>Save to Files</b>. When Microsoft sign-in works, pick the job folder to switch to OneDrive.</p><button class="btn primary" id="jfPick">${I.folder} Pick the job folder</button></div>`;
     if (!jf) return `<div class="section-title">Job folder</div><div class="card jf-card missing"><b>${I.folder} Job folder required</b><p>Pick this job's folder in OneDrive/Teams. Walks can't be started or saved until it's set.</p><button class="btn primary" id="jfPick">${I.folder} Pick the job folder</button></div>`;
     return `<div class="section-title">Job folder</div><div class="card jf-card ok"><div class="jf-row">${I.folder}<div class="grow"><b>${esc(jf.name)}</b><small>${esc(jf.path || "")}</small></div><span class="jf-badge ${p.oneDrive.checked ? "good" : "warn"}">${p.oneDrive.checked ? "✓ Matches job" : "⚠ Confirmed by hand"}</span></div>
@@ -1134,7 +1151,7 @@
   }
   async function jobFolderDialog(p, opts) {
     opts = opts || {};
-    if (!MS.available() || !MS.configured()) return toast("Set up Microsoft sign-in first (About → Microsoft OneDrive).", 4500);
+    if (!MS.available() || !MS.configured()) return toast("Set up Microsoft sign-in first (Settings → Microsoft OneDrive).", 4500);
     const label = p.name || p.short || p.job;
     const m = sheetModal(`<h2>${opts.join ? "Find the job folder" : "Pick the job folder"}</h2>
       <p class="card-meta" style="margin:-6px 0 10px">${opts.join ? `Tap the job's folder in OneDrive/Teams. Its “SiteWalk 360” folder holds the job's drawings, capture points and walks.`
@@ -1150,7 +1167,7 @@
     if (sk) sk.onclick = async () => {
       await Store.saveProject({ ...(await Store.project(p.id)), skipFolder: true });
       m.remove();
-      toast("OK — walks stay on this phone. Back up with Save to Files.", 4000);
+      toast("OK — walks stay on this phone. Save them with Save to Files.", 4000);
       setTimeout(() => (opts.onSkip || opts.onDone || route)(), 50);
     };
     const finish = (pid, html) => {
@@ -1175,8 +1192,8 @@
       body.innerHTML = `<div class="jf-check good"><b>✓ This job is already set up</b>
           <p style="margin:6px 0 0"><b>${esc(rd.project.name)}</b>${rd.project.job ? ` · Job # ${esc(rd.project.job)}` : ""}<br>
           <span class="card-meta">Set up by ${esc(rd.createdBy || "a teammate")}${when ? ` on ${when}` : ""} · ${live.length} drawing${live.length === 1 ? "" : "s"} · ${nPts} capture point${nPts === 1 ? "" : "s"}${rd.updatedBy && rd.updatedBy !== rd.createdBy ? ` · last change by ${esc(rd.updatedBy)}` : ""}</span></p></div>
-        ${mine && mine.unsaved ? `<div class="notice" style="margin:8px 0"><b>Back up first.</b> You have ${mine.unsaved} walk${mine.unsaved > 1 ? "s" : ""} on this phone in “${esc(p.name)}” that ${mine.unsaved > 1 ? "aren't" : "isn't"} backed up. Joining would replace them, so save ${mine.unsaved > 1 ? "them" : "it"} first (Save to Files works), then come back.</div>`
-          : mine && mine.sheets ? `<div class="notice" style="margin:8px 0">Joining replaces the ${mine.sheets} drawing${mine.sheets > 1 ? "s" : ""} you added on this phone with the team's${mine.walks ? `, and removes your ${mine.walks} backed-up walk${mine.walks > 1 ? "s" : ""} from this phone` : ""}. Everyone uses the same dots that way.</div>` : ""}
+        ${mine && mine.unsaved ? `<div class="notice" style="margin:8px 0"><b>Save first.</b> You have ${mine.unsaved} walk${mine.unsaved > 1 ? "s" : ""} on this phone in “${esc(p.name)}” that ${mine.unsaved > 1 ? "aren't" : "isn't"} saved to OneDrive yet. Joining would replace them, so save ${mine.unsaved > 1 ? "them" : "it"} first (Save to Files works), then come back.</div>`
+          : mine && mine.sheets ? `<div class="notice" style="margin:8px 0">Joining replaces the ${mine.sheets} drawing${mine.sheets > 1 ? "s" : ""} you added on this phone with the team's${mine.walks ? `, and removes your ${mine.walks} saved walk${mine.walks > 1 ? "s" : ""} from this phone` : ""}. Everyone uses the same capture points that way.</div>` : ""}
         <p class="card-meta">Join it to get the same drawings and capture points — so your walks line up with everyone else's.</p>
         <div class="btn-row" style="flex-direction:column">${mine && mine.unsaved ? "" : `<button class="btn primary big-btn" id="jfJoin">Join this job</button>`}<button class="btn" id="jfBack">Pick a different folder</button></div>`;
       body.querySelector("#jfBack").onclick = () => search();
@@ -1250,23 +1267,23 @@
     return m;
   }
   async function msSection() {
-    if (!MS.available()) return `<p>Direct upload to OneDrive works in the installed app (its own web link), not inside this claude.ai preview. Here, use <b>Save to Files</b> and pick OneDrive.</p>`;
+    if (!MS.available()) return `<p>Saving straight to OneDrive works in the installed app (its own web link), not inside this claude.ai preview. Here, use <b>Save to Files</b> and pick OneDrive.</p>`;
     if (!MS.configured()) {
       const c = MS.cfg();
-      return `<p>To upload walks straight to OneDrive, enter the two IDs from your company's Microsoft app registration (IT or whoever set it up has them — they aren't passwords). One-time setup per phone, or put them in <code>config.js</code> for everyone.</p>
+      return `<p>To save walks straight to OneDrive, enter the two IDs from your company's Microsoft app registration (IT or whoever set it up has them — they aren't passwords). One-time setup per phone, or put them in <code>config.js</code> for everyone.</p>
         <label class="field"><span>Application (client) ID</span><input type="text" id="msClient" value="${esc(c.clientId)}" autocomplete="off"></label>
         <label class="field"><span>Directory (tenant) ID</span><input type="text" id="msTenant" value="${esc(c.tenantId)}" autocomplete="off"></label>
         <p><button class="btn navy" id="msSaveCfg">Save</button></p>
         <p class="card-meta">Redirect URI to register: <code>${esc(MS.redirectUri())}</code></p>`;
     }
     const u = await MS.user().catch(() => null);
-    return u ? `<p>Signed in to Microsoft as <b>${esc(u.username)}</b>. Walks upload straight to OneDrive.</p><p class="btn-row"><button class="btn" id="msTest">Test connection</button><button class="btn" id="msOut">Sign out</button></p><p class="card-meta" id="msTestMsg"></p>`
-      : `<p>Sign in once with your work Microsoft account so walks can upload straight to OneDrive.</p><p><button class="btn navy" id="msIn">Sign in with Microsoft</button></p>`;
+    return u ? `<p>Signed in to Microsoft as <b>${esc(u.username)}</b>. Walks save straight to OneDrive.</p><p class="btn-row"><button class="btn" id="msTest">Test connection</button><button class="btn" id="msOut">Sign out</button></p><p class="card-meta" id="msTestMsg"></p>`
+      : `<p>Sign in once with your work Microsoft account so walks can save straight to OneDrive.</p><p><button class="btn navy" id="msIn">Sign in with Microsoft</button></p>`;
   }
   function msWire() {
     const sv = document.getElementById("msSaveCfg");
-    if (sv) sv.onclick = () => { const a = document.getElementById("msClient").value, b = document.getElementById("msTenant").value; if (!a.trim() || !b.trim()) return toast("Enter both IDs"); MS.saveCfg(a, b); toast("Saved — now sign in"); aboutPage(); };
-    const si = document.getElementById("msIn"); if (si) si.onclick = () => MS.signIn({ hash: "#/about" }).catch((e) => toast(e.message, 5000));
+    if (sv) sv.onclick = () => { const a = document.getElementById("msClient").value, b = document.getElementById("msTenant").value; if (!a.trim() || !b.trim()) return toast("Enter both IDs"); MS.saveCfg(a, b); toast("Saved — now sign in"); settingsPage(); };
+    const si = document.getElementById("msIn"); if (si) si.onclick = () => MS.signIn({ hash: "#/settings" }).catch((e) => toast(e.message, 5000));
     const so = document.getElementById("msOut"); if (so) so.onclick = () => MS.signOut().catch((e) => toast(e.message, 5000));
     const te = document.getElementById("msTest");
     if (te) te.onclick = async () => { const m = document.getElementById("msTestMsg"); m.textContent = "Checking…"; try { const d = await MS.graph("/me/drive?$select=id,driveType,quota"); m.textContent = `✓ Connected to your OneDrive (${d.driveType}${d.quota && d.quota.remaining ? `, ${MB(d.quota.remaining)} free` : ""}).`; } catch (e) { m.textContent = "✗ " + (e.message || e); } };
@@ -1342,8 +1359,8 @@
           <div class="v-title"><div class="t1">${esc(point.label)} · ${i + 1} of ${seq.length}${sheet.sample ? '<span class="sample-tag">SAMPLE</span>' : ""}</div>
             <div class="t2">${esc(sheet.number)} · ${walkLabel(walk, done)} · ${fmtTime((shot || here[0]).takenAt)}${shot ? "" : ` · ${here.length} phone photo${here.length > 1 ? "s" : ""}`}</div></div>
           ${canGyro ? `<button class="glass-btn" id="gyro" aria-pressed="false" aria-label="Look around by moving your phone">${I.gyro}</button>` : ""}
-          ${shot && here.length ? `<button class="glass-btn" id="photosBtn" aria-label="Phone photos at this point">${I.camera}<span>${here.length}</span></button>` : ""}
-          ${!isTrail && done.filter((w2) => ctx.has(w2.id, pointId)).length > 1 ? `<button class="glass-btn" id="tlBtn" aria-label="Timeline: every date at this point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>${done.filter((w2) => ctx.has(w2.id, pointId)).length}</span></button>` : ""}
+          ${shot && here.length ? `<button class="glass-btn" id="photosBtn" aria-label="Phone photos at this capture point">${I.camera}<span>${here.length}</span></button>` : ""}
+          ${!isTrail && done.filter((w2) => ctx.has(w2.id, pointId)).length > 1 ? `<button class="glass-btn" id="tlBtn" aria-label="Timeline: every date at this capture point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>${done.filter((w2) => ctx.has(w2.id, pointId)).length}</span></button>` : ""}
           ${shot && !isTrail ? `<button class="glass-btn" id="alignBtn" aria-label="Align view direction">${I.align}</button>` : ""}
           ${shot && shot.hasOriginal ? `<button class="glass-btn" id="origBtn" aria-label="Save the full-size original">${I.dl}</button>` : ""}
         </div>
@@ -1355,9 +1372,9 @@
         <div class="v-nav">
           <div class="heading-read" id="hdg"${shot ? "" : " hidden"}><svg class="compass" viewBox="0 0 24 24"><g id="hdgNeedle"><path d="M12 2l4 10h-8z" fill="#f26b1d"/><path d="M12 22l-4-10h8z" fill="#fff"/></g></svg><span>Facing N · 0°</span></div>
           <div class="stepper">
-            <button class="glass-btn" id="prev" aria-label="${frames ? "Step back" : "Previous point"}" ${i === 0 ? "disabled" : ""}>${I.prev}</button>
+            <button class="glass-btn" id="prev" aria-label="${frames ? "Step back" : "Previous capture point"}" ${i === 0 ? "disabled" : ""}>${I.prev}</button>
             <div class="count">${i + 1} / ${seq.length}</div>
-            <button class="glass-btn" id="next" aria-label="${frames ? "Step forward" : "Next point"}" ${i === seq.length - 1 ? "disabled" : ""}>${I.next}</button>
+            <button class="glass-btn" id="next" aria-label="${frames ? "Step forward" : "Next capture point"}" ${i === seq.length - 1 ? "disabled" : ""}>${I.next}</button>
           </div>
         </div>
       </div></div>`;
@@ -1501,7 +1518,7 @@
     const opts = (sel) => done.map((w, k) => `<option value="${k}" ${k === sel ? "selected" : ""}>${walkLabel(w, done)}</option>`).join("");
     $app.innerHTML = `<div class="cmp">
       <div class="tool-bar">
-        <a class="icon-btn" href="${ctx.base}" aria-label="Back to sheet">${I.back}</a>
+        <a class="icon-btn" href="${ctx.base}" aria-label="Back to drawing">${I.back}</a>
         <div class="tool-title"><div class="t1">Compare · <span id="ptLbl"></span></div><div class="t2">${esc(sheet.number)} · ${esc(sheet.name)}</div></div>
       </div>
       <div class="cmp-controls">
@@ -1516,7 +1533,7 @@
           <div class="cmp-pane" id="paneB"><div class="cmp-label" style="--c:var(--date-b)"><i>B</i><span class="txt"></span></div></div>
           <div class="cmp-divider" id="div" role="slider" aria-label="Divider" aria-valuemin="0" aria-valuemax="100"><div class="knob"></div></div>
         </div>
-        <div class="cmp-plan" id="cplan"><div class="hint"><span>Tap a point to compare it</span></div></div>
+        <div class="cmp-plan" id="cplan"><div class="hint"><span>Tap a capture point to compare it</span></div></div>
       </div></div>`;
     const views = document.getElementById("views"), paneA = document.getElementById("paneA"), paneB = document.getElementById("paneB"), div = document.getElementById("div");
     const panos = { A: null, B: null }, offs = { A: 0, B: 0 }, gals = { A: null, B: null };
@@ -1655,20 +1672,20 @@
     const user = direct ? await MS.user().catch(() => null) : null;
     const needFolder = direct && !project.sample && !(project.oneDrive && project.oneDrive.driveId);
     const destName = project.oneDrive && project.oneDrive.name ? project.oneDrive.name : needFolder ? "No job folder picked yet" : `My OneDrive › SiteWalk 360 › ${project.short || project.name}`;
-    const s = sheetModal(`<h2>${opts.afterWalk ? "Last step: back up this walk" : "Back up this walk"}</h2>
-      <p class="card-meta" style="margin:-6px 0 12px">${esc(ctx.sheet.number)} · ${walkLabel(w, ctx.done.length ? ctx.done : [w])} · ${sz.count} photo${sz.count === 1 ? "" : "s"}. This saves <b>one file</b> with the drawing, the dots and the photos ${direct ? "to OneDrive" : "for the <b>job's OneDrive or Teams folder</b>"} — that copy is the official record.</p>
+    const s = sheetModal(`<h2>${opts.afterWalk ? "Last step: save this walk" : "Save this walk"}</h2>
+      <p class="card-meta" style="margin:-6px 0 12px">${esc(ctx.sheet.number)} · ${walkLabel(w, ctx.done.length ? ctx.done : [w])} · ${sz.count} photo${sz.count === 1 ? "" : "s"}. This saves <b>one file</b> with the drawing, the capture points and the photos ${direct ? "to OneDrive" : "for the <b>job's OneDrive or Teams folder</b>"} — that copy is the official record.</p>
       ${sz.nOrig ? `<label class="check-row"><input type="checkbox" id="incOrig" ${opts.noOriginals ? "" : "checked"}><span><b>Include full-size originals</b><small>Recommended for the archive · file about <b id="szWith">${MB(sz.view + sz.orig)}</b> (without: ${MB(sz.view)})</small></span></label>` : ""}
       ${sz.missing ? `<div class="notice blue" style="margin:8px 0">${sz.missing} full-size original${sz.missing > 1 ? "s aren't" : " isn't"} on this phone — ${sz.missing > 1 ? "they're" : "it's"} already in an earlier walk file in OneDrive (or on the camera's memory card).</div>` : ""}
-      ${direct ? `<div class="dest-row">${I.folder}<div class="grow"><small>Uploads to</small><b>${esc(destName)}</b></div>${ctx.project.sample ? "" : `<a class="linkish" href="#/p/${ctx.project.id}" data-close>Change</a>`}</div>
+      ${direct ? `<div class="dest-row">${I.folder}<div class="grow"><small>Saves to</small><b>${esc(destName)}</b></div>${ctx.project.sample ? "" : `<a class="linkish" href="#/p/${ctx.project.id}" data-close>Change</a>`}</div>
         ${user ? `<p class="card-meta">Signed in as ${esc(user.username)}</p>` : `<p class="card-meta">You'll sign in with your work Microsoft account the first time.</p>`}`
         : isIOS ? `<ol class="steps-list small"><li>Tap <b>Save walk file</b></li><li>Tap <b>Save to Files</b></li><li>Pick <b>OneDrive</b> → the job folder → <b>Save</b></li></ol>` : `<p class="card-meta">The file downloads; move it to the job's OneDrive or Teams folder.</p>`}
       <div class="progress" id="bkBar" hidden><i></i></div><p class="card-meta" id="bkMsg"></p>
       <div class="btn-row" style="flex-direction:column">
         ${direct && needFolder ? `<button class="btn primary big-btn" id="bkFolder">${I.folder} Pick the job folder first</button>
-          <button class="btn" id="bkGo">${I.share} Save to Files instead</button>` : direct ? `<button class="btn primary big-btn" id="bkUp">${I.upload} ${user ? "Upload to OneDrive" : "Sign in & upload to OneDrive"}</button>
+          <button class="btn" id="bkGo">${I.share} Save to Files instead</button>` : direct ? `<button class="btn primary big-btn" id="bkUp">${I.upload} ${user ? "Save to OneDrive" : "Sign in & save to OneDrive"}</button>
           <button class="btn" id="bkGo">${I.share} Save to Files instead</button>` : `<button class="btn primary big-btn" id="bkGo">${I.share} Save walk file</button>`}
-        <button class="btn" data-close>${opts.afterWalk ? "Later (not backed up yet)" : "Cancel"}</button></div>
-      ${!direct && MS.available() ? `<p class="card-meta" style="margin-top:8px">${project.skipFolder ? "Testing without OneDrive. Once Microsoft sign-in works, pick this job's folder on the project page to upload straight to OneDrive." : "Tip: uploads can go straight to OneDrive once Microsoft sign-in is set up (About → Microsoft OneDrive)."}</p>` : ""}`, "Back up walk");
+        <button class="btn" data-close>${opts.afterWalk ? "Later (not saved yet)" : "Cancel"}</button></div>
+      ${!direct && MS.available() ? `<p class="card-meta" style="margin-top:8px">${project.skipFolder ? "Testing without OneDrive. Once Microsoft sign-in works, pick this job's folder on the project page to save straight to OneDrive." : "Tip: walks can save straight to OneDrive once Microsoft sign-in is set up (Settings → Microsoft OneDrive)."}</p>` : ""}`, "Save walk");
     const bar = s.querySelector("#bkBar"), msg = s.querySelector("#bkMsg");
     const inc = () => !!(s.querySelector("#incOrig") && s.querySelector("#incOrig").checked);
     const busy = (on, label) => { s.querySelectorAll("#bkUp,#bkGo").forEach((b) => (b.disabled = on)); if (label) msg.textContent = label; };
@@ -1680,12 +1697,12 @@
       if (!w.sample) await Store.markExported(w.id, inc());
       // originals are now in the saved file (and X4 ones on the camera card): free the phone automatically
       const freed = !w.sample && inc() ? await Store.dropOriginals(w.id, "360") : 0;
-      const where = how === "uploaded" ? `Uploaded <b>${esc(name)}</b> (${MB(size)}) to <b>${esc(extra.dest)}</b>.${extra.webUrl ? ` <a href="${esc(extra.webUrl)}" target="_blank" rel="noopener">Open in OneDrive</a>` : ""}`
+      const where = how === "uploaded" ? `Saved <b>${esc(name)}</b> (${MB(size)}) to <b>${esc(extra.dest)}</b>.${extra.webUrl ? ` <a href="${esc(extra.webUrl)}" target="_blank" rel="noopener">Open in OneDrive</a>` : ""}`
         : how === "downloaded" ? `Downloaded <b>${esc(name)}</b> — move it into the job's OneDrive or Teams folder.`
         : `Saved <b>${esc(name)}</b> (${MB(size)}). Make sure you picked the job's OneDrive folder.`;
-      s.querySelector(".sheet").innerHTML = `<div class="grab"></div><h2>${I.check} Backed up</h2>
+      s.querySelector(".sheet").innerHTML = `<div class="grab"></div><h2>${I.check} Saved</h2>
         <p class="card-meta" style="margin:-4px 0 12px">${where}</p>
-        ${freed ? `<div class="notice blue" style="margin-bottom:12px"><b>Phone space freed:</b> the ${freed} full-size X4 original${freed > 1 ? "s were" : " was"} removed from this phone. ${freed > 1 ? "They're" : "It's"} in the file you just ${how === "uploaded" ? "uploaded" : "saved"}, and still on the camera's memory card.</div>` : ""}
+        ${freed ? `<div class="notice blue" style="margin-bottom:12px"><b>Phone space freed:</b> the ${freed} full-size X4 original${freed > 1 ? "s were" : " was"} removed from this phone. ${freed > 1 ? "They're" : "It's"} in the walk you just saved, and still on the camera's memory card.</div>` : ""}
         ${w.mode !== "photo" && !w.sample ? `<div class="notice blue" style="margin-bottom:12px"><b>Tip:</b> you can now delete this walk's X4 photos from your iPhone's Photos app${inc() ? "" : ", but keep the camera's memory card until the originals are saved too"}.</div>` : ""}
         <button class="btn primary big-btn" data-close>Done</button>`;
       if (opts.onDone) opts.onDone();
@@ -1699,16 +1716,16 @@
       try {
         if (!(await MS.user())) { msg.textContent = "Opening Microsoft sign-in…"; await MS.signIn(resume); return; }
         const dest = await MS.destination(project);
-        if (w.jobFolderId && w.jobFolderId !== dest.id && !(await ask("This walk was started under a different job folder.", "Upload to the new folder", false, `The job folder for ${project.short || project.name} was changed after this walk started. Upload it to ${dest.name}?`))) { busy(false, ""); return; }
+        if (w.jobFolderId && w.jobFolderId !== dest.id && !(await ask("This walk was started under a different job folder.", "Save to the new folder", false, `The job folder for ${project.short || project.name} was changed after this walk started. Save it to ${dest.name}?`))) { busy(false, ""); return; }
         const { blob, name } = await pack();
-        msg.textContent = `Uploading ${MB(blob.size)}… keep this screen open`;
-        const item = await MS.upload(blob, name, dest, (sent, total) => { bar.firstElementChild.style.width = (sent / total * 100) + "%"; msg.textContent = `Uploading ${MB(sent)} of ${MB(total)}… keep this screen open`; }, resume);
+        msg.textContent = `Saving ${MB(blob.size)} to OneDrive… keep this screen open`;
+        const item = await MS.upload(blob, name, dest, (sent, total) => { bar.firstElementChild.style.width = (sent / total * 100) + "%"; msg.textContent = `Saving to OneDrive: ${MB(sent)} of ${MB(total)}… keep this screen open`; }, resume);
         if (item && item.id && !w.sample) { const cur = await Store._get("walks", w.id); if (cur) await Store._put("walks", { ...cur, remoteItemIds: [...(cur.remoteItemIds || []), item.id] }); }
         await finished("uploaded", (item && item.name) || name, blob.size, { dest: dest.name, webUrl: item && item.webUrl });
       } catch (e) {
         busy(false); bar.hidden = true;
         if (/Signing in/.test(e.message || "")) return;
-        msg.innerHTML = `<b style="color:var(--danger)">Not uploaded:</b> ${esc(e.message || e)} Nothing was lost — try again, or use “Save to Files instead”.`;
+        msg.innerHTML = `<b style="color:var(--danger)">Not saved:</b> ${esc(e.message || e)} Nothing was lost — try again, or use “Save to Files instead”.`;
       }
     };
     s.querySelector("#bkGo").onclick = async () => {
@@ -1727,12 +1744,53 @@
   // Finished walks go to the job folder's "SiteWalk 360" by themselves when Microsoft sign-in works and the job folder is set.
   // Never opens a sign-in page in the background; retries when the app opens, comes back to the front, or gets signal.
   const autoState = { busy: false, again: false };
-  function autoBanner(html, cls, ms) {
-    let b = document.getElementById("autoBk");
-    if (!html) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement("div"); b.id = "autoBk"; b.className = "auto-bk"; document.body.appendChild(b); }
-    b.className = "auto-bk " + (cls || ""); b.innerHTML = html;
-    clearTimeout(autoBanner.t); if (ms) autoBanner.t = setTimeout(() => b.remove(), ms);
+
+  // ---------- SAVE-STATUS LIGHT: one signal for "is everything saved to OneDrive?" ----------
+  //   green ✓ = every walk saved · blue spinning = saving now · amber + number = walks only on this phone · amber ! = a problem
+  const light = { show: false, pending: [], busy: false, label: "", pct: null, err: "" };
+  const L_CLOUD = '<path d="M7 18.5a4.5 4.5 0 0 1-.7-8.95A6 6 0 0 1 17.8 9a4.2 4.2 0 0 1-.3 9.5z"/>';
+  function paintLight() {
+    const n = light.pending.length, st = light.busy ? "busy" : n ? "wait" : light.err ? "warn" : "ok";
+    const say = st === "busy" ? `Saving ${light.label} to OneDrive${light.pct != null ? ` (${light.pct}%)` : ""}` : st === "wait" ? `${n} walk${n > 1 ? "s" : ""} not saved yet` : st === "warn" ? "Saving problem — tap for details" : "Everything is saved";
+    const mark = st === "busy" ? '<path class="spin" d="M12 10.5a2.5 2.5 0 1 0 2.4 1.8" />' : st === "ok" ? '<path d="M9.3 13.6l1.9 1.9 3.6-3.9"/>' : st === "warn" ? '<path d="M12 10.5v3M12 16h.01"/>' : "";
+    document.querySelectorAll(".save-light").forEach((b) => {
+      b.hidden = !light.show; b.className = "save-light " + st; b.setAttribute("aria-label", say); b.title = say;
+      b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${L_CLOUD}${mark}</svg>${st === "wait" ? `<span class="n">${n}</span>` : ""}`;
+    });
+  }
+  function lightBusy(label, pct) { light.busy = true; light.label = label; light.pct = pct; light.err = ""; paintLight(); }
+  async function updateLight() {
+    if (Sync.enabled) { light.show = false; return paintLight(); }
+    const pend = []; let own = false;
+    for (const p of await Store.projects()) {
+      if (p.sample) continue; own = true;
+      for (const sh of await Store.sheets(p.id)) for (const w of await Store.walks(sh.id)) {
+        if (w.status !== "done") continue;
+        if (Store.backedUp(w, (await Store.rawShots(w.id)).length) === false) pend.push({ p, sh, w });
+      }
+    }
+    light.pending = pend; light.show = own; paintLight();
+  }
+  let lightT = null;
+  const lightSoon = () => { clearTimeout(lightT); lightT = setTimeout(() => updateLight().catch(() => {}), 250); };
+  async function lightPanel() {
+    await updateLight();
+    const ms = MS.available() && MS.configured(), signed = ms ? await MS.user().catch(() => null) : null;
+    const why = !MS.available() ? "This copy of the app can't reach Microsoft — save each walk with its drawing's ⋯ → Save this walk."
+      : !ms ? "Microsoft sign-in isn't set up yet (Menu → Settings)."
+      : !signed ? `<button class="btn navy" id="lpSign">Sign in to Microsoft</button> to save walks to OneDrive automatically.`
+      : !Store.autoUpload() ? "Automatic saving is off (Menu → Settings). Tap a walk to save it." : "";
+    const n = light.pending.length;
+    const s = sheetModal(`<h2>Saving to OneDrive</h2>
+      ${light.busy ? `<p><b>Saving ${esc(light.label)}…</b>${light.pct != null ? ` ${light.pct}%` : ""}</p>` : ""}
+      ${light.err ? `<div class="notice" style="margin-bottom:10px">${esc(light.err)}</div>` : ""}
+      ${n ? `<p class="card-meta" style="margin-bottom:8px">${n} walk${n > 1 ? "s are" : " is"} only on this phone so far. Tap one to save it now.</p>
+        <div class="jf-list">${light.pending.map((x, i) => `<button class="jf-item" data-i="${i}">${I.walk}<div class="grow"><b>${esc(x.sh.number)} · ${fmtDate(x.w.date)}</b><small>${esc(x.p.name)}${x.p.oneDrive || x.p.sample ? "" : " · no job folder picked yet"}</small></div><span class="jf-badge warn">Save</span></button>`).join("")}</div>`
+        : light.busy ? "" : `<p>✓ Every walk on this phone is saved.</p>`}
+      ${why ? `<p class="card-meta" style="margin-top:10px">${why}</p>` : ""}
+      <button class="btn" style="width:100%;margin-top:12px" data-close>Close</button>`, "Saving status");
+    s.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { const x = light.pending[+b.dataset.i]; s.remove(); go(`#/p/${x.p.id}/s/${x.sh.id}?w=${x.w.id}&backup=1`); }));
+    const sg = s.querySelector("#lpSign"); if (sg) sg.onclick = () => MS.signIn({ hash: location.hash }).catch((e) => toast(e.message, 5000));
   }
   async function canAutoUpload(project) {
     if (!project || project.sample || !(project.oneDrive && project.oneDrive.driveId) || !Store.autoUpload() || Sync.enabled) return false;
@@ -1751,14 +1809,13 @@
           const n = (await Store.shots(w.id)).length;
           if (Store.backedUp(w, n) !== false) continue;
           const ctx = await sheetCtx(p.id, sh.id); if (!ctx) continue;
-          const lbl = `${esc(sh.number)} · ${fmtDate(w.date, true)}`;
-          autoBanner(`☁ Uploading ${lbl} to OneDrive… <b>0%</b>`);
+          lightBusy(`${sh.number} · ${fmtDate(w.date, true)}`, 0);
           MS.quiet = true;
           try {
             const dest = await MS.destination(p);
             const inc = (await Store.rawShots(w.id)).some((x) => x.originalBlob);
-            const { blob, name } = await buildWalkFile(ctx, w, inc, (k, t) => autoBanner(`☁ Packing ${lbl}… <b>${Math.round(k / t * 100)}%</b>`));
-            const item = await MS.upload(blob, name, dest, (sent, total) => autoBanner(`☁ Uploading ${lbl} to OneDrive… <b>${Math.round(sent / total * 100)}%</b>`));
+            const { blob, name } = await buildWalkFile(ctx, w, inc, () => {});
+            const item = await MS.upload(blob, name, dest, (sent, total) => lightBusy(`${sh.number} · ${fmtDate(w.date, true)}`, Math.round(sent / total * 100)));
             await Store.markExported(w.id, inc);
             if (inc) await Store.dropOriginals(w.id, "360");
             const cur = await Store._get("walks", w.id); if (cur && item && item.id) await Store._put("walks", { ...cur, remoteItemIds: [...(cur.remoteItemIds || []), item.id] });
@@ -1767,14 +1824,14 @@
         }
       }
       if (done) {
-        autoBanner(`✓ ${done} walk${done > 1 ? "s" : ""} backed up to OneDrive`, "ok", 3500);
+        light.busy = false; light.err = ""; await updateLight();
         const h = (location.hash || "#/").split("?")[0];
         if (/^#\/?$|^#\/p\/[^/]+(\/s\/[^/]+)?$/.test(h) && !document.querySelector(".scrim")) refreshScreen();
       }
     } catch (e) {
-      autoBanner(e.code === "signin" ? `Walks aren't backing up: sign in to Microsoft (Menu → About).` : `☁ Not uploaded yet (${esc(e.message || e)}) — will retry when you have signal.`, "warn", 6000);
+      light.err = e.code === "signin" ? "Walks can't save to OneDrive: sign in to Microsoft (Menu → Settings)." : `Not saved yet (${e.message || e}). The app tries again when it opens or gets signal.`;
     } finally {
-      autoState.busy = false;
+      autoState.busy = false; light.busy = false; updateLight().catch(() => {});
       if (autoState.again) { autoState.again = false; setTimeout(autoUpload, 1500); }
     }
   }
@@ -1825,7 +1882,7 @@
   function openWalkHelp() {
     const m = sheetModal(`<h2>Open a walk file</h2>
       <ol class="steps-list small"><li>Tap <b>Choose walk file</b></li><li>Tap <b>Browse</b> → <b>OneDrive</b> (or Teams/SharePoint) → the job folder</li><li>Tap the file ending in <b>_walk.zip</b></li></ol>
-      <p class="card-meta" style="margin-bottom:12px">It opens on its drawing with the dots filled in, and stays in this app afterward. Big walk files can take a minute on cell signal.</p>
+      <p class="card-meta" style="margin-bottom:12px">It opens on its drawing with the capture points filled in, and stays in this app afterward. Big walk files can take a minute on cell signal.</p>
       <label class="btn primary big-btn" style="cursor:pointer">${I.file} Choose walk file<input type="file" id="wfPick" accept=".zip,application/zip" hidden></label>
       <button class="btn" style="width:100%;margin-top:8px" data-close>Cancel</button>`, "Open a walk file");
     m.querySelector("#wfPick").onchange = (e) => { const f = e.target.files[0]; m.remove(); if (f) importWalkFile(f); };
@@ -1857,7 +1914,7 @@
       return false;
     }
     const same = (await Store.projects()).find((p) => !p.sample && p.job && m.project.job && String(p.job).replace(/\W/g, "") === String(m.project.job).replace(/\W/g, ""));
-    if (same) return ask(`You already have ${same.name} (Job # ${same.job}) on this phone.`, "Add as a separate project", false, "This walk was shot on a different setup of that job (someone else's drawings and dots), so it can't go into yours. It will show up as its own project.");
+    if (same) return ask(`You already have ${same.name} (Job # ${same.job}) on this phone.`, "Add as a separate project", false, "This walk was shot on a different setup of that job (someone else's drawings and capture points), so it can't go into yours. It will show up as its own project.");
     return true;
   }
   /** z: Map(name → Blob) from a walk file on the phone, or the parts of one read from OneDrive. */
@@ -1879,7 +1936,7 @@
           const add = m.sheet.points.filter((p) => !ids.has(p.id));
           if (add.length) { await Store.updateSheet(sid, { points: [...existing.points, ...add], editedAt: Date.now() }); Shared.schedule(pid); }
         }
-      } else if (!(await Store.sheet(sid))) throw new Error("This walk is for a sample sheet that isn't in this version of the app.");
+      } else if (!(await Store.sheet(sid))) throw new Error("This walk is for a sample drawing that isn't in this version of the app.");
       else pid = (await Store.sheet(sid)).projectId;
       let wid = m.walk.id;
       const prior = await Store.walk(wid);
@@ -1906,14 +1963,14 @@
   function teamWalksDialog(ctx, list) {
     const s = sheetModal(`<h2>Team walks in OneDrive</h2>
       <p class="card-meta" style="margin:-6px 0 10px">${esc(ctx.sheet.number)} walks in the job folder that aren't on this phone. Tap one to view it — only the viewing copies download.</p>
-      <div class="jf-list">${list.map((it, i) => `<button class="jf-item" data-i="${i}">${I.walk}<div class="grow"><b>${fmtDate(it.date)}</b><small>${it.by ? `Uploaded by ${esc(it.by)} · ` : ""}${MB(it.size || 0)}${it.withOriginals ? " (with originals)" : ""}</small></div><span class="chev">${I.chev}</span></button>`).join("")}</div>
+      <div class="jf-list">${list.map((it, i) => `<button class="jf-item" data-i="${i}">${I.walk}<div class="grow"><b>${fmtDate(it.date)}</b><small>${it.by ? `Saved by ${esc(it.by)} · ` : ""}${MB(it.size || 0)}${it.withOriginals ? " (with originals)" : ""}</small></div><span class="chev">${I.chev}</span></button>`).join("")}</div>
       <button class="btn" style="width:100%;margin-top:10px" data-close>Close</button>`, "Team walks");
     s.querySelectorAll(".jf-item").forEach((b) => (b.onclick = () => { s.remove(); openRemoteWalk(ctx.project, list[+b.dataset.i]); }));
   }
   /** A teammate's walk in the job folder → download only what's needed to view it (originals stay in OneDrive). */
   async function openRemoteWalk(p, it) {
     const m = sheetModal(`<h2>Walk in OneDrive</h2>
-      <p class="card-meta" style="margin:-6px 0 8px">${esc(it.sheetNumber)} · ${fmtDate(it.date)}${it.by ? ` · uploaded by ${esc(it.by)}` : ""}</p>
+      <p class="card-meta" style="margin:-6px 0 8px">${esc(it.sheetNumber)} · ${fmtDate(it.date)}${it.by ? ` · saved by ${esc(it.by)}` : ""}</p>
       <p class="card-meta" id="rwMsg">Reading the walk file…</p><div class="progress" id="rwBar" hidden><i></i></div>
       <div class="btn-row" style="flex-direction:column" id="rwBtns"></div>
       <button class="btn" style="width:100%;margin-top:8px" data-close>Cancel</button>`, "Team walk");
@@ -1967,50 +2024,60 @@
       <h1 class="page-title">How it works</h1>
       <p class="page-sub">Fixed capture points on your drawing. Exact placement, same spot every walk.</p>
       <div class="steps">
-        <div class="card step"><div class="art">${howArt(1)}</div><h3><span class="step-num">1</span>Drop points (once)</h3>
-          <p>In the office, upload the drawing and tap where photos should be taken: L1-01, L1-02… in walking order. Optional: put a matching sticker on the floor at each spot.</p></div>
-        <div class="card step"><div class="art">${howArt(2)}</div><h3><span class="step-num">2</span>Walk: tap, then shoot</h3>
-          <p>Stand on the highlighted point, tap <b>“I'm at L1-07”</b>, then press the X4 shutter. The app moves to the next point. Works with no signal.</p>
-          <p style="margin-top:8px"><b>No 360 camera?</b> Pick <b>iPhone photos</b> when you start the walk: your phone's camera opens at each point and the photos are saved there instantly — skip step 3.</p></div>
-        <div class="card step"><div class="art">${howArt(3)}</div><h3><span class="step-num">3</span>Import — placed automatically</h3>
-          <p>Export the photos from the Insta360 app, tap <b>Import photos</b>, select them all. Each photo is matched to its point by capture time. Check the review list and save.</p>
-          <p style="margin-top:8px"><b>Then back it up:</b> the app asks you to save one walk file (with the full-size originals) to the job's OneDrive or Teams folder. That file is the official record — anyone can open it in the app.</p></div>
+        <div class="card step"><div class="art">${howArt(1)}</div><h3><span class="step-num">1</span>Drop capture points (once)</h3>
+          <p>Add the drawing and tap where photos should be taken: L1-01, L1-02… in walking order. Put one at every turn and doorway. Teammates who join the job get the same ones.</p></div>
+        <div class="card step"><div class="art">${howArt(2)}</div><h3><span class="step-num">2</span>Walk: record, tap as you pass</h3>
+          <p>Start a <b>360 video walk</b>, press record on the X4 (timelapse) and tap <b>“Camera is recording.”</b> Tap <b>“I'm at L1-07”</b> as you pass each capture point — no stopping. Works with no signal.</p>
+          <p style="margin-top:8px"><b>No 360 camera?</b> Pick <b>iPhone photos</b>: your phone's camera opens at each capture point and the photo is saved there instantly.</p></div>
+        <div class="card step"><div class="art">${howArt(3)}</div><h3><span class="step-num">3</span>Pick the video — photos land on the drawing</h3>
+          <p>Export the video from the Insta360 app, tap <b>Import video</b> and pick it. You get a 360 at every capture point plus frames along your route.</p>
+          <p style="margin-top:8px"><b>Saved to OneDrive by itself:</b> once you're signed in and the job folder is set, the finished walk saves to the job's folder automatically. The cloud light at the top shows if anything isn't saved yet.</p></div>
       </div>
-      <div class="notice blue" style="margin-top:18px">The sample projects already have walks so you can see the result. To try it for real, create a project, add a drawing and drop a few points.</div>
-      <div class="btn-row" style="margin-top:18px">${fs ? `<a class="btn primary" href="#/p/${first.id}/s/${fs.id}">Open a sample sheet</a>` : ""}<a class="btn" href="#/">All projects</a></div>
+      <div class="notice blue" style="margin-top:18px">The sample jobs already have walks so you can see the result. To try it for real, create a project, add a drawing and drop a few capture points.</div>
+      <div class="btn-row" style="margin-top:18px">${fs ? `<a class="btn primary" href="#/p/${first.id}/s/${fs.id}">Open a sample drawing</a>` : ""}<a class="btn" href="#/">All projects</a></div>
     `, { back: "#/" });
   }
 
   // ---------- ABOUT ----------
   async function aboutPage() {
-    let usage = "";
-    try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); usage = `${(e.usage / 1e6).toFixed(0)} MB used on this device`; } } catch (e) {}
     shell(`
       <div class="about-logo" role="img" aria-label="${esc(CFG.companyName)} logo"></div>
       <h1 class="page-title" style="text-align:center">${esc(CFG.productName)}</h1>
-      <p class="page-sub" style="text-align:center">Version ${esc(CFG.version)} · <button class="linkish" id="updBtn">Check for updates</button></p>
-      ${!EMBEDDED && (navigator.standalone || matchMedia("(display-mode: standalone)").matches) ? `<p class="card-meta" style="text-align:center;margin-top:-6px">Don't delete the Home Screen icon to update — that erases the walks saved on this phone.</p>` : ""}
-      <div class="notice"><b>${esc(CFG.prototypeLabel)}.</b> The sample projects, drawings and photos are fictional. Your own projects are real data${Sync.transport === "artifact" ? ", saved online with this app" : Sync.enabled ? " stored on this device and synced to your team's server" : " stored on this device"}.</div>
+      <p class="page-sub" style="text-align:center">Version ${esc(CFG.version)}</p>
       <div class="prose">
-        <h3>Where your data lives</h3>
-        <p>${syncLine()}${usage ? ` <span class="card-meta">· ${usage}</span>` : ""}</p>
-        <p>${Sync.transport === "artifact" ? "Your projects, drawings and photos are saved online with this app. They come back every time you open the link, on any phone, and anyone you've shared the app with as Contributor or Editor sees them too." : Sync.enabled ? `Signed in as <b>${esc(Sync.user || "team member")}</b>. Changes upload in the background and resume after signal loss.` : "Everything stays in this browser on this device. Use <b>Export walk file</b> to hand a walk to someone, or set up team sync (see README)."}</p>
-        ${Sync.enabled ? `<p><button class="btn" id="syncNow">${I.sync} Sync now</button></p>` : ""}
+        <p>360° photos at fixed capture points on your drawings: walk the job, and every photo lands on the drawing. Compare any capture point across dates.</p>
+        <p>Your own jobs are real data, saved to each job's OneDrive folder. The sample jobs are fictional.</p>
+        <p><a class="btn" href="#/settings">${I.info} Settings</a> <a class="btn" href="#/how">${I.steps} How it works</a></p>
+        <h3>Field tips</h3>
+        <ul><li>iPhone: add this app to your Home Screen and always open it from there.</li><li>Don't delete the Home Screen icon to update — that erases the walks saved on this phone. The app updates itself.</li><li>If the screen locks mid-walk, just reopen the app — the walk resumes where you left off.</li></ul>
+        <h3>Open-source components</h3>
+        <p style="color:var(--text-muted);font-size:14px">Pannellum 360 viewer (MIT) · PDF.js (Apache-2.0) · MSAL (MIT)</p>
+      </div>`, { back: "#/" });
+  }
+
+  // ---------- SETTINGS ----------
+  async function settingsPage() {
+    let usage = "";
+    try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); usage = `${(e.usage / 1e6).toFixed(0)} MB used on this phone`; } } catch (e) {}
+    shell(`
+      <h1 class="page-title">Settings</h1>
+      <div class="prose">
         <h3>Microsoft OneDrive</h3>
         ${await msSection()}
-        <h3>Uploading</h3>
-        <label class="check-row"><input type="checkbox" id="autoUp" ${Store.autoUpload() ? "checked" : ""}><span><b>Upload finished walks automatically</b><small>When you're signed in to Microsoft and the job folder is set, each finished walk goes to the job folder by itself (retries later if there's no signal). Turn off to only upload by hand, e.g. to save cellular data.</small></span></label>
+        <h3>Saving to OneDrive</h3>
+        <label class="check-row"><input type="checkbox" id="autoUp" ${Store.autoUpload() ? "checked" : ""}><span><b>Save finished walks automatically</b><small>When you're signed in to Microsoft and the job folder is set, each finished walk saves to the job folder by itself (and tries again later if there's no signal). Turn off to only save by hand, e.g. to save cellular data.</small></span></label>
         <h3>Full-size originals</h3>
-        <label class="check-row"><input type="checkbox" id="keepOrig" ${Store.keepOriginals() ? "checked" : ""}><span><b>Keep full-size originals</b><small>Off by default: the app keeps viewing copies only (4096×2048 for 360s), which keeps phones and OneDrive small. Turn on to also keep the untouched camera file in the walk file you save to OneDrive (about 25–30 MB per X4 photo). The originals are always still on the camera's memory card.</small></span></label>
-        <h3>Backing up</h3>
-        <p>${Sync.enabled ? "Your walks are saved online automatically. You can still save a walk file to OneDrive as an extra archive (⋯ → Back up walk file)." : "After every walk, the app asks you to <b>back up</b>: it makes one walk file and you save it to the job's OneDrive or Teams folder. Walks that aren't backed up show a <b>!</b> warning. Once a walk is backed up, you can free up space from the sheet's ⋯ menu."}</p>
-        <p><button class="btn danger" id="wipe">${I.trash} Delete all my projects from this device</button></p>
-        <h3>Field tips</h3>
-        <ul><li>iPhone: add this app to your Home Screen before walking so it opens offline.</li><li>Keep the X4's clock synced (connect it to the Insta360 app once before walking).</li><li>If the screen locks mid-walk, just reopen the app — the walk resumes where you left off.</li></ul>
-        <h3>Open-source components</h3>
-        <p style="color:var(--text-muted);font-size:14px">Pannellum 360 viewer (MIT) · PDF.js (Apache-2.0)</p>
+        <label class="check-row"><input type="checkbox" id="keepOrig" ${Store.keepOriginals() ? "checked" : ""}><span><b>Keep full-size originals</b><small>Off by default: the app keeps viewing copies only (4096×2048 for 360s), which keeps phones and OneDrive small. Turn on to also keep the untouched camera file in the walk saved to OneDrive (about 25–30 MB per X4 photo). The originals are always still on the camera's memory card.</small></span></label>
+        <h3>App version</h3>
+        <p>Version ${esc(CFG.version)} · <button class="linkish" id="updBtn">Check for updates</button></p>
+        <p class="card-meta">The app updates itself when it opens. Don't delete the Home Screen icon to update — that erases the walks saved on this phone.</p>
+        <h3>This phone</h3>
+        <p>${syncLine()}${usage ? ` <span class="card-meta">· ${usage}</span>` : ""}</p>
+        ${Sync.enabled ? `<p>${Sync.transport === "artifact" ? "Projects, drawings and photos are saved online with this app." : `Signed in as <b>${esc(Sync.user || "team member")}</b>. Changes sync in the background.`}</p><p><button class="btn" id="syncNow">${I.sync} Sync now</button></p>` : ""}
+        <p class="card-meta">Once a walk is saved to OneDrive, you can free up space from its drawing's ⋯ menu.</p>
+        <p><button class="btn danger" id="wipe">${I.trash} Delete all my projects from this phone</button></p>
       </div>`, { back: "#/" });
-    const sn = document.getElementById("syncNow"); if (sn) sn.onclick = async () => { await Sync.pull().catch(() => {}); await Sync.flush(); aboutPage(); };
+    const sn = document.getElementById("syncNow"); if (sn) sn.onclick = async () => { await Sync.pull().catch(() => {}); await Sync.flush(); settingsPage(); };
     msWire();
     document.getElementById("updBtn").onclick = async (e) => {
       const b = e.target; b.disabled = true; b.textContent = "Checking…";
@@ -2023,9 +2090,9 @@
         else { b.disabled = false; b.textContent = "Check for updates"; toast(latest ? `You have the latest version (${latest})` : "Couldn't check — no signal?"); }
       } catch (err) { b.disabled = false; b.textContent = "Check for updates"; toast("Couldn't check — no signal?"); }
     };
-    document.getElementById("autoUp").onchange = (e) => { Store.setAutoUpload(e.target.checked); toast(e.target.checked ? "Finished walks will upload by themselves" : "Walks upload only when you tap Back up"); if (e.target.checked) autoUpload(); };
+    document.getElementById("autoUp").onchange = (e) => { Store.setAutoUpload(e.target.checked); toast(e.target.checked ? "Finished walks will save to OneDrive by themselves" : "Walks save to OneDrive only when you tap Save"); if (e.target.checked) autoUpload(); else updateLight(); };
     document.getElementById("keepOrig").onchange = (e) => { Store.setKeepOriginals(e.target.checked); toast(e.target.checked ? "Full-size originals will be kept" : "New photos won't keep full-size originals"); };
-    document.getElementById("wipe").onclick = async () => { if (await ask("Delete all your projects from this device?", "Delete everything", true, "Sample projects stay. Synced copies on the team server are not affected.")) { await Store.clearAll(); toast("Local data deleted"); go("#/"); } };
+    document.getElementById("wipe").onclick = async () => { if (await ask("Delete all your projects from this phone?", "Delete everything", true, "Sample jobs stay. Walks already saved to OneDrive are not affected.")) { await Store.clearAll(); toast("Deleted from this phone"); go("#/"); } };
   }
 
   function notFound() {
@@ -2042,6 +2109,7 @@
       if (!p.length) return await home();
       if (p[0] === "how") return await howPage();
       if (p[0] === "about") return await aboutPage();
+      if (p[0] === "settings") return await settingsPage();
       if (p[0] === "p" && p[1]) {
         if (p.length === 2) return await projectPage(p[1]);
         if (p[2] === "s" && p[3]) {
@@ -2058,7 +2126,7 @@
     } catch (e) {
       console.error(e);
       shell(`<div class="empty"><div class="big">Something went wrong</div>${esc(e.message || e)}<div style="margin-top:14px"><a class="btn" href="#/">Back to projects</a></div></div>`);
-    }
+    } finally { paintLight(); lightSoon(); } // the save-status light on every screen
   }
   /** Re-draw the current screen after background work — and if the person moved to another screen meanwhile, draw that one last. */
   async function refreshScreen() { const h0 = location.hash; await route(); if (location.hash !== h0) await route(); }
@@ -2070,6 +2138,7 @@
     catch (e) { $app.innerHTML = `<div class="empty" style="padding-top:80px"><div class="big">Can't load the app data</div>Check your connection and reload.</div>`; return; }
     if (!Store.ok) toast(Store.error || "On-device storage is unavailable — only sample projects will work.", 5000);
     window.addEventListener("hashchange", route);
+    document.addEventListener("click", (e) => { if (e.target.closest(".save-light")) lightPanel(); });
     window.addEventListener("unhandledrejection", (e) => { const m = (e.reason && (e.reason.message || String(e.reason))) || ""; if (m && !/Signing in|AbortError: The play|play\(\) request/i.test(m)) toast("Something didn't work: " + m, 6000); });
     let shownErr = "";
     Sync.on(() => {
