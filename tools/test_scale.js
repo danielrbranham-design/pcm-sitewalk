@@ -1,0 +1,37 @@
+// Drawing scale reader + scaled path placement (no browser). usage: node test_scale.js
+const assert = require("assert"), path = require("path");
+global.window = {}; global.document = {};
+require(path.join(__dirname, "../docs/js/imageio.js")); require(path.join(__dirname, "../docs/js/video.js"));
+const { findScales } = window.ImageIO, V = window.VideoWalk;
+let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; };
+console.log("\n=== Drawing scale + scaled path ===");
+const first = (t) => (findScales(t)[0] || {}).label;
+ok(first('I-1.1 Scale: 1/8"=1’0"') === '1/8" = 1\'-0"', "reads 1/8\"=1'0\" (curly quotes, no dash)");
+ok(first('SCALE: 1/4" = 1\'-0"  A-101') === '1/4" = 1\'-0"', "reads 1/4\" = 1'-0\"");
+ok(first('3/16″ = 1′-0″') === '3/16" = 1\'-0"', "reads prime marks (3/16″ = 1′-0″)");
+ok(first('1" = 20\'-0"') === '1" = 20\'', "reads engineering 1\" = 20'");
+ok(first("SCALE 1:100 meeting 12:30") === "1:100" && findScales("meeting at 1:30").length === 0, "reads metric SCALE 1:100, ignores times");
+ok(first('DETAIL 1/2"=1\'-0" PLAN 1/8"=1\'-0" PLAN 1/8"=1\'-0"') === '1/8" = 1\'-0"', "several scales on a sheet: the most common first");
+ok(findScales("no scale here NTS").length === 0, "nothing found → nothing guessed");
+// a walk: 20 steps north, turn right, 15 steps east. Start (1000,2000), real stop measured on the drawing; 50 px per meter.
+const T0 = 1e12, L = 0.75, ppm = 50, steps = [], gyro = [];
+for (let i = 1; i <= 35; i++) steps.push(T0 + i * 600);
+for (let t = T0; t <= T0 + 36 * 600; t += 300) gyro.push([t, t < T0 + 20.5 * 600 ? 0 : 90]);
+const A = { x: 1000, y: 2000 }, B = { x: 1000 + 15 * L * ppm, y: 2000 - 20 * L * ppm }, pos = { s: A, e: B };
+const run = (st, opt) => V.plan([{ pointId: "s", t: T0 }, { pointId: "e", t: T0 + 36 * 600 }], { start: T0, end: T0 + 36 * 600 }, (id) => pos[id], 0.6, { steps: st, gyro, compass: [], ...opt });
+const corner = { x: 1000, y: 2000 - 20 * L * ppm }, near = (r) => Math.min(...r.frames.map((f) => Math.hypot(f.x - corner.x, f.y - corner.y)));
+const good = run(steps, { pxPerM: ppm, stride: 0.72 });
+ok(good.segs[0].how === "path" && near(good) < 40, `stop well away from the start: stretched between start and stop, turns at the real corner (closest frame ${Math.round(near(good))} px away)`);
+ok(Math.abs(good.segs[0].strideFit - L) < 0.03, `stride learned from the stop spot: ${good.segs[0].strideFit.toFixed(2)} m (real ${L})`);
+// doubling back: N 20, E 8, S 18 → the stop is close to the start compared with how far you walked
+const st2 = [], g2 = []; for (let i = 1; i <= 46; i++) st2.push(T0 + i * 600);
+for (let t = T0; t <= T0 + 47 * 600; t += 300) g2.push([t, t < T0 + 20.5 * 600 ? 0 : t < T0 + 28.5 * 600 ? 90 : 180]);
+const truth = []; { let x = A.x, y = A.y; for (let i = 0; i < 46; i++) { const hd = i < 20 ? 0 : i < 28 ? 90 : 180; x += L * ppm * Math.sin(hd * Math.PI / 180); y -= L * ppm * Math.cos(hd * Math.PI / 180); truth.push([x, y]); } }
+const pos2 = { s: A, e: { x: truth.at(-1)[0], y: truth.at(-1)[1] } };
+const run2 = (opt) => V.plan([{ pointId: "s", t: T0 }, { pointId: "e", t: T0 + 47 * 600 }], { start: T0, end: T0 + 47 * 600 }, (id) => pos2[id], 0.6, { steps: st2, gyro: g2, compass: [], ...opt });
+const worst = (r) => Math.max(...r.frames.map((f) => Math.min(...truth.map((q) => Math.hypot(q[0] - f.x, q[1] - f.y))))) / ppm;
+const ws = worst(run2({ pxPerM: ppm, stride: 0.72 })), wo = worst(run2({}));
+ok(run2({ pxPerM: ppm, stride: 0.72 }).segs[0].how === "scaled" && ws < 1.2 && ws < wo, `walk that doubles back: ${ws.toFixed(1)} m off with the scale vs ${wo.toFixed(1)} m stretching between start and stop`);
+const xs = good.frames.map((f) => f.x);
+ok(Math.max(...xs) <= B.x + 5 && good.frames[good.frames.length - 1] && Math.hypot(good.frames.at(-1).x - B.x, good.frames.at(-1).y - B.y) < 60, "path ends at the stop spot");
+console.log(`\n${n} checks passed`);

@@ -121,11 +121,36 @@
       c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
       const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
       await page.render({ canvasContext: g, viewport: vp }).promise;
-      pages.push({ ...(await planVariants(c, c.width, c.height)), page: i });
+      let found = [];
+      try { const tc = await page.getTextContent(); found = findScales(tc.items.map((t) => t.str).join(" ")); } catch (e) {}
+      const pv = await planVariants(c, c.width, c.height);
+      pages.push({ ...pv, page: i, pxPerIn: scale * 72 * pv.w / c.width, scales: found });
       c.width = c.height = 0;
       page.cleanup();
     }
     return pages;
   }
-  window.ImageIO = { inspectPhoto, processPhoto, processRegular, importDrawing };
+  /* Drawing scales. A scale = real meters per paper inch. Arch "1/8\" = 1'-0\"", engineering "1\" = 20'", metric "1:100". */
+  const FT = 0.3048;
+  const SCALES = [["1/16\" = 1'-0\"", 16 * FT], ["3/32\" = 1'-0\"", 32 / 3 * FT], ["1/8\" = 1'-0\"", 8 * FT], ["3/16\" = 1'-0\"", 16 / 3 * FT],
+    ["1/4\" = 1'-0\"", 4 * FT], ["3/8\" = 1'-0\"", 8 / 3 * FT], ["1/2\" = 1'-0\"", 2 * FT], ["1\" = 10'", 10 * FT], ["1\" = 20'", 20 * FT],
+    ["1\" = 30'", 30 * FT], ["1\" = 40'", 40 * FT], ["1:50", 1.27], ["1:100", 2.54], ["1:200", 5.08]].map(([label, mPerIn]) => ({ label, mPerIn }));
+  const num = (s) => { s = s.trim(); const m = /^(\d+)\s+(\d+)\s*\/\s*(\d+)$/.exec(s); if (m) return +m[1] + m[2] / m[3]; const f = /^(\d+)\s*\/\s*(\d+)$/.exec(s); return f ? f[1] / f[2] : parseFloat(s); };
+  /** Every scale written on the sheet, most common first → [{label, mPerIn, n}] */
+  function findScales(text) {
+    const t = text.replace(/[\u201c\u201d\u2033]/g, '"').replace(/[\u2018\u2019\u2032]/g, "'").replace(/\s+/g, " ");
+    const hits = new Map(), add = (mPerIn, raw) => {
+      if (!(mPerIn > 0.05 && mPerIn < 100)) return;
+      const k = SCALES.find((s) => Math.abs(s.mPerIn / mPerIn - 1) < 0.01) || { label: null, mPerIn };
+      const key = k.label || mPerIn.toFixed(4), h = hits.get(key) || { label: k.label || raw.trim(), mPerIn: k.mPerIn, n: 0 };
+      h.n++; hits.set(key, h);
+    };
+    const re = /(\d+\s+\d+\s*\/\s*\d+|\d+\s*\/\s*\d+|\d+(?:\.\d+)?)\s*"\s*=\s*(\d+(?:\.\d+)?)\s*'(?:\s*-?\s*(\d+(?:\s+\d+\/\d+)?)\s*")?/g;
+    let m;
+    while ((m = re.exec(t))) { const paper = num(m[1]), ft = +m[2] + (m[3] ? num(m[3]) / 12 : 0); if (paper > 0 && ft > 0) add(ft * FT / paper, m[0]); }
+    const mre = /scale\s*:?\s*1\s*:\s*(\d{2,4})\b/gi;
+    while ((m = mre.exec(t))) add(+m[1] * 0.0254, "1:" + m[1]);
+    return [...hits.values()].sort((a, b) => b.n - a.n);
+  }
+  window.ImageIO = { findScales, SCALES, inspectPhoto, processPhoto, processRegular, importDrawing };
 })();

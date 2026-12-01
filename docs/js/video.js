@@ -21,7 +21,7 @@
     const heads = gyroHeadings((motion && motion.gyro) || [], compass); // gyro if we have it (steel and ducts don't bend it), else compass
     const segs = [];
     for (let i = 0; i < T.length - 1; i++) {
-      const a = T[i], b = T[i + 1], sg = segment(a.t, b.t, posOf(a.pointId), posOf(b.pointId), steps, heads);
+      const a = T[i], b = T[i + 1], sg = segment(a.t, b.t, posOf(a.pointId), posOf(b.pointId), steps, heads, motion);
       segs.push(sg);
       let prev = a.t;
       for (let t = a.t + every * 1000; t < b.t - every * 500; t += every * 1000) {
@@ -56,11 +56,31 @@
     return best ? best[1] : null;
   }
   /** One stretch between two dot taps: where you were at time t. */
-  function segment(ta, tb, A, B, steps, compass) {
+  function segment(ta, tb, A, B, steps, compass, opt) {
     const st = steps.slice(lowerCount(steps, ta), lowerCount(steps, tb));
     const useSteps = st.length >= 3;
-    let pts = null, how = useSteps ? "steps" : "time";
-    if (useSteps && compass.length) {
+    let pts = null, how = useSteps ? "steps" : "time", strideFit = null;
+    const ppm = opt && opt.pxPerM, L = (opt && opt.stride) || 0.72;
+    if (useSteps && compass.length && ppm > 0) {
+      // Drawing scale known: trace the walk forward from the start at real size (steps × stride, gyro turns).
+      // The stop spot turns the whole path to match and fixes the drift that built up (spread along the walk).
+      let x = 0, y = 0; const raw = [[0, 0]];
+      for (const s of st) { const h = headingAt(compass, s); if (h == null) continue; x += L * Math.sin(h * Math.PI / 180); y -= L * Math.cos(h * Math.PI / 180); raw.push([x, y]); }
+      const R = Math.hypot(x, y), P = (raw.length - 1) * L, Dm = Math.hypot(B.x - A.x, B.y - A.y) / ppm;
+      if (R > 0.4 * P && R > 5) strideFit = clamp(L * Dm / R, 0.5, 0.95); // learn the stride from a stop well away from the start
+      // Stop well away from the start: stretching between start and stop (below) is just as good and can't be thrown off by
+      // a wrong scale. Real size is for walks that double back, where stretching between two close spots blows up.
+      if (raw.length > 3 && R > 1 && Dm > 1 && R <= 0.5 * P) {
+        const rot = Math.atan2(B.x - A.x, -(B.y - A.y)) - Math.atan2(x, -y), cs = Math.cos(rot), sn = Math.sin(rot);
+        const k = R > 0.3 * P ? clamp(Dm / R, 0.85, 1.15) : 1; // a little stride correction when the stop isn't right by the start
+        const placed = raw.map(([px, py]) => [A.x + ppm * k * (px * cs - py * sn), A.y + ppm * k * (px * sn + py * cs)]);
+        const end = placed[placed.length - 1], ex = B.x - end[0], ey = B.y - end[1], N = placed.length - 1;
+        pts = placed.map(([px, py], i) => [px + ex * i / N, py + ey * i / N]);
+        if (raw.length < st.length + 1) pts = null; // a gap in the headings: fall back below
+        else how = "scaled";
+      }
+    }
+    if (!pts && useSteps && compass.length) {
       let x = 0, y = 0; pts = [[0, 0]];
       for (const s of st) { const h = headingAt(compass, s); if (h == null) { pts = null; break; } x += Math.sin(h * Math.PI / 180); y -= Math.cos(h * Math.PI / 180); pts.push([x, y]); }
       const R = Math.hypot(x, y), D = Math.hypot(B.x - A.x, B.y - A.y);
@@ -71,7 +91,7 @@
       } else pts = null; // walked around and back, or no usable compass: straight line, spaced by steps
     }
     return {
-      useSteps, how, steps: st.length, A, B,
+      useSteps, how, steps: st.length, A, B, strideFit,
       stepsBetween: (t1, t2) => lowerCount(st, t2) - lowerCount(st, t1),
       at(t) {
         if (pts) { const n = lowerCount(st, t), p = pts[Math.min(n, pts.length - 1)]; return { x: Math.round(p[0]), y: Math.round(p[1]) }; }

@@ -61,7 +61,7 @@
     const full = blobUrl("plan-" + s.id, s.planBlob);
     return { id: s.id, projectId: s.projectId, number: s.number, name: s.name, prefix: s.prefix || "P", w: s.w, h: s.h,
       points: s.points || [], heading: s.heading || { mode: "travel", offset: 0 }, srcs: [md || full, full || md], mdWidth: s.mdW || 2400,
-      thumbUrl: blobUrl("thumb-" + s.id, s.thumbBlob), pxPerMeter: null, sample: false, updatedAt: s.updatedAt };
+      thumbUrl: blobUrl("thumb-" + s.id, s.thumbBlob), scale: s.scale || null, pxPerIn: s.pxPerIn || null, pxPerMeter: s.scale ? s.scale.pxPerM : null, sample: false, updatedAt: s.updatedAt };
   }
   function nShot(s) {
     if (s.sample) return s;
@@ -81,6 +81,8 @@
     nadirPatch() { try { return localStorage.getItem("sw-nadir") !== "0"; } catch (e) { return true; } },
     setNadirPatch(on) { try { localStorage.setItem("sw-nadir", on ? "1" : "0"); } catch (e) {} },
     /** Finished walks upload to the job's OneDrive folder by themselves (on unless turned off in About). */
+    stride() { try { const v = +localStorage.getItem("sw-stride"); return v > 0.4 && v < 1 ? v : 0.72; } catch (e) { return 0.72; } }, // meters per step; learns from path walks
+    setStride(m) { try { localStorage.setItem("sw-stride", String(Math.round(m * 1000) / 1000)); } catch (e) {} },
     autoUpload() { try { return localStorage.getItem("sw-auto-upload") !== "0"; } catch (e) { return true; } },
     setAutoUpload(on) { try { localStorage.setItem("sw-auto-upload", on ? "1" : "0"); } catch (e) {} },
     setKeepOriginals(on) { try { localStorage.setItem("sw-keep-originals", on ? "1" : "0"); } catch (e) {} },

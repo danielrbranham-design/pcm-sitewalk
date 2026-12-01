@@ -23,6 +23,17 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok((await p.textContent("#startWalk")).includes("Path walk"), "a drawing with no capture points still offers a Path walk");
   await tap("#startWalk"); await p.waitForSelector('[data-m="path"]'); await p.waitForTimeout(450);
   ok((await p.textContent('[data-m="path"]')).includes("No capture points"), "walk chooser has “Path walk (Test)”");
+  await tap('[data-m="path"]'); await p.waitForSelector('[data-k="scale"]'); await p.waitForTimeout(450);
+  ok((await p.textContent(".sheet h2")).includes("Set the drawing scale first"), "no scale on this drawing → asks to set it first");
+  await tap('[data-k="scale"]'); await p.waitForSelector("#scMeasure"); await p.waitForTimeout(450);
+  ok((await p.textContent(".sheet")).includes("came from a picture"), "picture drawing: offers measuring two points");
+  await tap("#scMeasure"); await p.waitForTimeout(400);
+  for (const [x, y] of [[400, 800], [1600, 800]]) { const q = await toScreen(x, y); await p.touchscreen.tap(q[0], q[1]); await p.waitForTimeout(400); }
+  await p.waitForSelector("#mDist"); await p.fill("#mDist", "60'-0\""); await tap("#mSave"); await p.waitForTimeout(700);
+  const sc = await ev(async () => (await Store.sheet("ps")).scale);
+  ok(sc && Math.abs(sc.pxPerM - 1200 / (60 * 0.3048)) < 1, `measured: A–B 60'-0" → ${sc && sc.pxPerM.toFixed(1)} px per meter saved on the drawing`);
+  await tap("#moreBtn"); await p.waitForSelector('[data-a="scale"]'); ok((await p.textContent('[data-a="scale"]')).includes("Measured: 60'-0\""), "⋯ → Drawing scale shows it"); await p.waitForTimeout(450); await tap(".scrim .btn[data-close]"); await p.waitForTimeout(400);
+  await tap("#startWalk"); await p.waitForSelector('[data-m="path"]'); await p.waitForTimeout(450);
   await tap('[data-m="path"]'); await p.waitForSelector("#main"); await p.waitForTimeout(900);
   ok((await p.textContent("#main")).includes("Tap your start spot"), "first: tap your start spot on the drawing");
   let s = await toScreen(400, 1200); await p.touchscreen.tap(s[0], s[1]); await p.waitForTimeout(400);

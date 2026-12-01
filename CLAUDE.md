@@ -18,7 +18,7 @@ README.md explains the field workflow and the design decisions in detail.
 2. If you add a JS/CSS file, add it to `docs/index.html` and the precache list in `docs/sw.js`.
 3. Test (from `tools/`): `node devserver.mjs 8771 &` then `node smoke.js http://localhost:8771/ <out>` (strict: any error fails), and
    `node e2e.js http://localhost:8771/ <out> 390 844`, `node e2e_photo.js … 390 844`, `node e2e_backup.js …`,
-   `node e2e_onedrive.js …`, `node e2e_team.js …`, `node e2e_video.js …`, `node e2e_path.js …`, `node test_match.js`.
+   `node e2e_onedrive.js …`, `node e2e_team.js …`, `node e2e_video.js …`, `node e2e_path.js …`, `node test_match.js`, `node test_scale.js`.
    OneDrive tests use a fake Microsoft Graph — real tenant behavior can still differ.
 4. Bigger or riskier changes: `tools/publish_test.sh` first → Daniel tries the test copy
    (https://danielrbranham-design.github.io/pcm-sitewalk-test/ — own storage, red TEST COPY label) → then push to `main`.

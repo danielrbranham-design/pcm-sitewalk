@@ -350,6 +350,31 @@
       if (failed) { btn.disabled = false; btn.innerHTML = `${I.dl} Retry`; msg.textContent = `${failed} photos didn't download (check signal). Tap retry.`; } else done();
     };
   }
+  // Drawing scale: lets a path walk turn steps into real distance on the drawing. {label, pxPerM}
+  function scaleSelect(found, sel, attrs) {
+    const seen = new Set(), opts = [];
+    for (const f of found || []) { if (seen.has(f.label)) continue; seen.add(f.label); opts.push(`<option value="${esc(f.label)}|${f.mPerIn}"${f.label === sel ? " selected" : ""}>${esc(f.label)}${f.n ? " (on the drawing)" : ""}</option>`); }
+    const rest = ImageIO.SCALES.filter((x) => !seen.has(x.label)).map((x) => `<option value="${esc(x.label)}|${x.mPerIn}"${x.label === sel ? " selected" : ""}>${esc(x.label)}</option>`);
+    return `<select ${attrs}>${opts.join("")}${rest.length ? `<optgroup label="Other scales">${rest.join("")}</optgroup>` : ""}<option value=""${sel ? "" : " selected"}>Not to scale / not sure</option></select>`;
+  }
+  function scaleFrom(v, pxPerIn) { if (!v) return undefined; const [label, mPerIn] = v.split("|"); return { label, pxPerM: pxPerIn / +mPerIn, by: "drawing" }; }
+  function parseFeet(str) { // 30'  30'-6"  30 6  12.5 → feet
+    const t = String(str).replace(/[\u2019\u2032]/g, "'").replace(/[\u201d\u2033]/g, '"').trim();
+    let m = /^(\d+(?:\.\d+)?)\s*(?:'|ft)?\s*-?\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/.exec(t);
+    return m ? +m[1] + (m[2] ? +m[2] / 12 : 0) : NaN;
+  }
+  function scaleDialog(ctx, onMeasure) {
+    const sh = ctx.sheet, cur = sh.scale;
+    const s = sheetModal(`<h2>Drawing scale</h2>
+      <p class="card-meta" style="margin:-6px 0 12px">Path walks use it to turn your steps into real distance on this drawing. ${cur ? `Now: <b>${esc(cur.label)}</b>.` : "Not set yet."}</p>
+      ${sh.pxPerIn ? `<label class="field"><span>Scale printed on the drawing</span>${scaleSelect([], cur && cur.by === "drawing" ? cur.label : "", `id="scSel"`)}</label>
+      <button class="btn primary" id="scSave" style="width:100%">Save scale</button><p class="card-meta" style="margin:12px 0 6px;text-align:center">or</p>` : `<p class="card-meta">This drawing came from a picture, so the scale can't be read off the paper. Measure it instead:</p>`}
+      <button class="btn${sh.pxPerIn ? "" : " primary"}" id="scMeasure" style="width:100%">Measure two points on the drawing</button>
+      <button class="btn" style="width:100%;margin-top:8px" data-close>Cancel</button>`, "Drawing scale");
+    const save = s.querySelector("#scSave");
+    if (save) save.onclick = async () => { const sc = scaleFrom(s.querySelector("#scSel").value, sh.pxPerIn); await Store.updateSheet(sh.id, { scale: sc || null, editedAt: Date.now() }); Shared.schedule(ctx.project.id); s.remove(); toast(sc ? "Scale saved: " + sc.label : "Scale cleared"); route(); };
+    s.querySelector("#scMeasure").onclick = () => { s.remove(); onMeasure(); };
+  }
   async function addDrawingFlow(p, file, existing) {
     const s = sheetModal(`<h2>Add drawing</h2><p class="card-meta" id="dwgMsg">Reading ${esc(file.name)}…</p><div class="progress"><i id="dwgBar" style="width:5%"></i></div>`, "Add drawing");
     let pages;
@@ -364,7 +389,8 @@
       ${pages.map((pg, i) => `<div class="pg-row"><div class="thumb" style="background-image:url('${URL.createObjectURL(pg.thumbBlob)}')"></div><div class="grow">
         <div class="pg-fields"><label class="field sm"><span>Drawing #</span><input type="text" data-k="number" data-i="${i}" value="${esc(pages.length === 1 && guess ? guess[1].toUpperCase() : `M-${101 + existing + i}`)}"></label>
         <label class="field sm"><span>Label prefix</span><input type="text" data-k="prefix" data-i="${i}" value="L${existing + i + 1}" maxlength="6"></label></div>
-        <label class="field sm"><span>Drawing name</span><input type="text" data-k="name" data-i="${i}" value="${esc(pages.length === 1 ? base : `${base} — page ${pg.page}`)}"></label></div></div>`).join("")}
+        <label class="field sm"><span>Drawing name</span><input type="text" data-k="name" data-i="${i}" value="${esc(pages.length === 1 ? base : `${base} — page ${pg.page}`)}"></label>
+        ${pg.pxPerIn ? `<label class="field sm"><span>Scale${pg.scales.length ? " — read from the drawing, check it" : " — not found on the drawing, pick it"}</span>${scaleSelect(pg.scales, pg.scales[0] && pg.scales[0].label, `data-k="scale" data-i="${i}"`)}</label>` : ""}</div></div>`).join("")}
       <div class="btn-row"><button class="btn primary" id="dwgSave" style="flex:1">Save ${pages.length > 1 ? pages.length + " drawings" : "drawing"}</button><button class="btn" data-close>Cancel</button></div>`;
     markForm(s);
     s.querySelector("#dwgSave").onclick = async () => {
@@ -377,7 +403,8 @@
         const pg = pages[i];
         const rec = await Store.saveSheet({ id: Store.uid(), projectId: p.id, number: val("number", i) || `S-${i + 1}`, name: val("name", i) || "Drawing",
           prefix: (val("prefix", i) || "P").replace(/[^A-Za-z0-9]/g, "").slice(0, 6) || "P", w: pg.w, h: pg.h, mdW: pg.mdW,
-          planBlob: pg.planBlob, planMdBlob: pg.planMdBlob, thumbBlob: pg.thumbBlob, points: [], heading: { mode: "travel", offset: 0 }, created: Date.now(), editedAt: Date.now() });
+          planBlob: pg.planBlob, planMdBlob: pg.planMdBlob, thumbBlob: pg.thumbBlob, points: [], heading: { mode: "travel", offset: 0 }, created: Date.now(), editedAt: Date.now(),
+          pxPerIn: pg.pxPerIn || undefined, scale: pg.pxPerIn ? scaleFrom(val("scale", i), pg.pxPerIn) : undefined });
         first = first || rec; saved.push(rec.id);
       }
       } catch (err) {
@@ -438,6 +465,7 @@
         go(`${ctx.base}/v/${w.id}/${p.id}`);
       },
       onTap: (x, y) => { // anywhere near the walked path → the 360 closest to that spot; otherwise double-tap zooms
+        if (measure) return measureTap(x, y);
         const w = done[wi], tr = w ? ctx.trails.get(w.id) || [] : [];
         let best = null, bd = Infinity; for (const t of tr) { const d = Math.hypot(t.x - x, t.y - y); if (d < bd) { bd = d; best = t; } }
         if (best && bd * pv.s < 60) return go(`${ctx.base}/v/${w.id}/t~${best.id}`);
@@ -447,6 +475,25 @@
       }
     });
     stage.insertBefore(pv.el, stage.firstChild);
+    let measure = null; // measuring the scale: [] → [A] → [A, B]
+    function startMeasure() { measure = []; pv.setPins([]); toast("Tap the first point (zoom in on a grid line or a dimension)", 4500); }
+    async function measureTap(x, y) {
+      measure.push([x, y]);
+      pv.setPins(measure.map(([px, py], i) => ({ id: "m" + i, x: px, y: py, label: i ? "B" : "A", style: "next" })));
+      if (measure.length === 1) return toast("Now tap the second point", 3500);
+      pv.setRoute(measure, "#f26b1d");
+      const [[ax, ay], [bx, by]] = measure, px = Math.hypot(bx - ax, by - ay);
+      measure = null;
+      const s = sheetModal(`<h2>How far apart are A and B?</h2><label class="field"><span>Real distance (feet, e.g. 30' or 30'-6")</span><input type="text" id="mDist" inputmode="text" autocomplete="off"></label>
+        <div class="btn-row"><button class="btn primary" id="mSave" style="flex:1">Save scale</button><button class="btn" data-close>Cancel</button></div>`, "Measure scale");
+      s.querySelector("#mSave").onclick = async () => {
+        const ft = parseFeet(s.querySelector("#mDist").value);
+        if (!(ft > 0) || px < 20) return toast(px < 20 ? "A and B are too close — measure a longer distance" : "Type the distance in feet, like 30' or 30'-6\"");
+        await Store.updateSheet(sheet.id, { scale: { label: `Measured: ${s.querySelector("#mDist").value.trim()}`, pxPerM: px / (ft * 0.3048), by: "measured" }, editedAt: Date.now() });
+        Shared.schedule(ctx.project.id); s.remove(); toast("Scale saved"); route();
+      };
+      s.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) render(); });
+    }
     function render() {
       const w = done[wi];
       const shots = w ? ctx.shots.get(w.id) : new Map();
@@ -503,6 +550,7 @@
         if (team.length && document.getElementById("hint") && (location.hash || "").split("?")[0] === ctx.base) render();
       }).catch(() => {});
     }
+    if (q.scale === "1") { history.replaceState(null, "", ctx.base); setTimeout(() => scaleDialog(ctx, startMeasure), 300); }
     if (q.backup === "1" && done[wi]) {
       history.replaceState(null, "", `${ctx.base}?w=${done[wi].id}`);
       canAutoUpload(ctx.project).then((auto) => {
@@ -532,12 +580,14 @@
       if (w && !w.sample && bkd) items.push(`<button class="menu-item" data-a="removewalk">${I.trash}<span>Free up space: remove walk from this phone<small>It's saved to OneDrive — open it again anytime</small></span></button>`);
       items.push(`<button class="menu-item" data-a="import">${I.file}<span>Open a walk file<small>Add a walk someone shared</small></span></button>`);
       if (w && !w.sample) items.push(`<button class="menu-item" data-a="delwalk" style="color:var(--danger)">${I.trash}<span>Delete this walk<small>${walkLabel(w, done)} · ${ctx.count(w.id)} capture points with photos</small></span></button>`);
+      if (ctx.editable) items.push(`<button class="menu-item" data-a="scale">${I.fit}<span>Drawing scale<small>${sheet.scale ? esc(sheet.scale.label) : "Not set — path walks need it"}</small></span></button>`);
       if (ctx.editable) items.push(`<button class="menu-item" data-a="delsheet" style="color:var(--danger)">${I.trash}<span>Delete drawing<small>The drawing, its capture points and all walks</small></span></button>`);
       const s = sheetModal(items.join("") + `<div style="height:6px"></div><button class="btn" style="width:100%" data-close>Close</button>`, "Drawing actions");
       s.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-a]"); if (e.target.closest("a")) s.remove(); if (!b) return;
         s.remove();
         if (b.dataset.a === "start") startWalk(ctx);
+        if (b.dataset.a === "scale") scaleDialog(ctx, startMeasure);
         if (b.dataset.a === "export") backupDialog(ctx, w, { onDone: refreshWalk });
         if (b.dataset.a === "droporig" && await ask("Remove full-size originals from this phone?", "Remove originals", true, "The photos stay viewable here. The originals stay in the walk saved to OneDrive.")) { await Store.dropOriginals(w.id); toast("Originals removed from this phone"); }
         if (b.dataset.a === "removewalk" && await ask(`Remove the ${walkLabel(w, done)} walk from this phone?`, "Remove from phone", true, "It's saved to OneDrive. To see it again, open it from OneDrive.")) { await Store.deleteWalk(w.id); go(ctx.base, true); route(); }
@@ -567,6 +617,11 @@
       const b = e.target.closest("[data-m]"); if (!b) return;
       if (b.dataset.m !== "path" && !sheet.points.length) return toast("Add capture points first — or try a Path walk");
       s.remove();
+      if (b.dataset.m === "path" && !sheet.scale && ctx.editable) {
+        const c = await choose("Set the drawing scale first?", "A path walk turns your steps into distance on the drawing. Without the scale it can only stretch the path between your start and stop spots, which is much less accurate.", [["scale", "Set the scale (1 minute)", "primary"], ["go", "Walk without it"]]);
+        if (c === "scale") return go(`${ctx.base}?scale=1`);
+        if (c !== "go") return;
+      }
       const u = Shared.on(proj) ? await MS.user().catch(() => null) : null;
       const w = await Store.saveWalk({ id: Store.uid(), sheetId: sheet.id, date: localDate(Date.now()), startedAt: Date.now(), status: "active", mode: b.dataset.m,
         jobFolderId: proj.oneDrive ? proj.oneDrive.id : undefined, by: u ? (u.name || u.username) : undefined,
@@ -869,7 +924,7 @@
   // ---------- PATH WALK (test): no capture points ----------
   // Tap where you start → Start (press record on the X4 at the same time) → walk anywhere → Stop → tap where you are.
   // The phone's steps + gyro give the path's shape; it's fitted between the spots you tapped ("anchors").
-  // Optional "I'm here" taps along the way tighten it (needed once on a loop, since start and end are the same spot).
+  // Optional "I'm here" taps along the way tighten it; start + stop alone is the normal way (the drawing scale handles walks that double back).
   async function pathCapture(ctx, walk) {
     document.body.classList.add("fullscreen");
     walk.anchors = walk.anchors || [];
@@ -935,9 +990,9 @@
       } else if (arm === "end") { last.textContent = "Tap the drawing where you are now."; main.innerHTML = `<span class="big">Tap where you stopped</span><span class="small">on the drawing above</span>`; main.disabled = true; row.innerHTML = ""; }
       else if (arm === "here") { last.textContent = "Tap the drawing where you're standing right now."; main.innerHTML = `<span class="big">Tap where you are</span><span class="small">on the drawing above</span>`; main.disabled = true; row.innerHTML = `<button class="btn" id="cancelHere">Cancel</button>`; }
       else {
-        last.innerHTML = `<span class="ok">●</span> Recording since ${fmtTime(walk.rec.start)}. Walk anywhere.${n < 2 ? " Coming back to the start? Tap “I'm here” once at the far end." : ""}`;
+        last.innerHTML = `<span class="ok">●</span> Recording since ${fmtTime(walk.rec.start)}. Walk anywhere. Just tap Stop when you're done.`;
         main.innerHTML = `<span class="big">■ Stop walk</span><span class="small">Wherever you are</span>`;
-        row.innerHTML = `<button class="btn primary" id="here">📍 I'm here</button>`;
+        row.innerHTML = `<button class="btn" id="here">📍 I'm here (optional)</button>`;
       }
       const bind = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
       bind("reStart", () => { arm = "start"; walk.anchors = []; render(); });
@@ -972,6 +1027,7 @@
     const rec = walk.rec || {};
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
     const mot = { steps: walk.steps || [], compass: walk.compass || [], gyro: walk.gyro || [] }; // the phone's steps, gyro and compass from the walk
+    if (isPath && ctx.sheet.scale) { mot.pxPerM = ctx.sheet.scale.pxPerM; mot.stride = Store.stride(); } // real size on the drawing
     shell(`<h1 class="page-title">Import video</h1>
       <p class="page-sub">${esc(ctx.sheet.number)} · walk of ${fmtDate(walk.date)} · ${taps.length} capture point${taps.length === 1 ? "" : "s"} tapped${rec.start && rec.end ? ` · recorded ${mmss((rec.end - rec.start) / 1000)}` : ""}</p>
       <div id="imp"></div>`, { back: `${ctx.base}?w=${walk.id}` });
@@ -1072,8 +1128,10 @@
         for (const id of old) await Store._del("shots", id); // replace an earlier import of this walk
         const raw = await Store._get("walks", walk.id);
         const fc = VideoWalk.facing(kept, profs, bearing); // does the picture turn with you, or stay direction-locked?
-        const placed = { path: segs.filter((x) => x.how === "path").length, steps: segs.filter((x) => x.how === "steps").length, time: segs.filter((x) => x.how === "time").length };
-        await Store.saveWalk({ ...raw, video: { name: file.name, size: file.size, dur: src.dur, scale, offset, every, facing: fc.facing, turns: fc.turns, c: fc.c, still, placed }, heading: { mode: "travel", offset: 0 }, changedAt: Date.now() });
+        const placed = { scaled: segs.filter((x) => x.how === "scaled").length, path: segs.filter((x) => x.how === "path").length, steps: segs.filter((x) => x.how === "steps").length, time: segs.filter((x) => x.how === "time").length };
+        await Store.saveWalk({ ...raw, video: { name: file.name, size: file.size, dur: src.dur, scale, offset, every, facing: fc.facing, turns: fc.turns, c: fc.c, still, placed, stride: mot.stride }, heading: { mode: "travel", offset: 0 }, changedAt: Date.now() });
+        const fits = segs.map((x) => x.strideFit).filter(Boolean); // learn this person's stride from how far the stop spot really was
+        if (fits.length && !raw.video) Store.setStride(Store.stride() * 0.7 + (fits.reduce((a, b) => a + b, 0) / fits.length) * 0.3);
         src.close(); if (lock) lock.release().catch(() => {});
         const nRoute = kept.length - taps.length;
         toast(isPath ? `${kept.length} photos placed along your path${still ? ` (${still} skipped — standing still)` : ""}` : `${kept.length} photos placed: ${taps.length} at capture points${nRoute > 0 ? `, ${nRoute} along the route` : ""}${still ? ` (${still} skipped — standing still)` : ""}`, 5000);
@@ -1956,7 +2014,7 @@
   async function buildWalkFile(ctx, w, includeOriginals, onProgress) {
     const files = [];
     const raw = ctx.sheet.sample ? null : await Store.rawSheet(ctx.sheet.id);
-    const sheetMeta = { id: ctx.sheet.id, number: ctx.sheet.number, name: ctx.sheet.name, prefix: ctx.sheet.prefix, w: ctx.sheet.w, h: ctx.sheet.h, points: ctx.sheet.points, heading: ctx.sheet.heading, sample: !!ctx.sheet.sample };
+    const sheetMeta = { id: ctx.sheet.id, number: ctx.sheet.number, name: ctx.sheet.name, prefix: ctx.sheet.prefix, w: ctx.sheet.w, h: ctx.sheet.h, points: ctx.sheet.points, heading: ctx.sheet.heading, scale: ctx.sheet.scale || undefined, pxPerIn: ctx.sheet.pxPerIn || undefined, sample: !!ctx.sheet.sample };
     if (raw) {
       files.push({ name: "plan.jpg", blob: raw.planBlob });
       files.push({ name: "plan-md.jpg", blob: raw.planMdBlob || raw.planBlob });
@@ -2040,7 +2098,7 @@
         if (!(await Store.project(pid))) await Store.saveProject({ id: pid, name: m.project.name, short: m.project.short, address: m.project.address, job: m.project.job, gc: m.project.gc, created: Date.now() });
         const existing = await Store.rawSheet(sid);
         if (!existing || existing.deleted) await Store.saveSheet({ id: sid, projectId: pid, number: m.sheet.number, name: m.sheet.name, prefix: m.sheet.prefix, w: m.sheet.w, h: m.sheet.h, mdW: m.sheet.mdW,
-          points: m.sheet.points, heading: m.sheet.heading, planBlob: blob("plan.jpg"), planMdBlob: blob("plan-md.jpg"), thumbBlob: blob("thumb.jpg"), created: Date.now() });
+          points: m.sheet.points, heading: m.sheet.heading, scale: m.sheet.scale, pxPerIn: m.sheet.pxPerIn, planBlob: blob("plan.jpg"), planMdBlob: blob("plan-md.jpg"), thumbBlob: blob("thumb.jpg"), created: Date.now() });
         else {
           const ids = new Set(existing.points.map((p) => p.id));
           const add = m.sheet.points.filter((p) => !ids.has(p.id));

@@ -31,8 +31,12 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   await p.waitForSelector("#dwgSave", { timeout: 60000 }); await shot("02-add-drawing");
   const rows = await p.$$(".pg-row"); ok(rows.length === 2, "PDF split into 2 sheets");
   await p.fill('[data-k="number"][data-i="0"]', "M-101"); await p.fill('[data-k="name"][data-i="0"]', "Level 1 HVAC"); await p.fill('[data-k="prefix"][data-i="0"]', "L1");
+  ok((await p.$$('select[data-k="scale"]')).length === 2, "each PDF page asks for its scale (read off the drawing when printed on it)");
+  await p.selectOption('[data-k="scale"][data-i="0"]', { label: '1/8" = 1\'-0"' });
   await tap("#dwgSave"); await p.waitForTimeout(800);
-  ok((await p.$$(".row-card")).length === 2, "project shows 2 sheets"); await shot("03-project");
+  ok((await p.$$(".row-card")).length === 2, "project shows 2 sheets");
+  const scl = await ev(async () => { const s = (await Store._all("sheets")).find((x) => x.number === "M-101"); return s && [s.pxPerIn, s.scale && s.scale.pxPerM, s.w]; });
+  ok(scl && Math.abs(scl[0] - scl[2] / 24) < 1 && Math.abs(scl[1] - scl[0] / 2.4384) < 0.5, `scale saved: ${scl && scl[0].toFixed(0)} px per paper inch, 1/8" = 1'-0" → ${scl && scl[1].toFixed(1)} px per meter`); await shot("03-project");
   const sheetHref = await p.$eval(".row-card", (a) => a.getAttribute("href"));
   const [pid, sid] = [sheetHref.split("/")[2], sheetHref.split("/")[4]];
 

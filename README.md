@@ -71,15 +71,25 @@ Tested with a generated video whose color encodes time: every dot frame came fro
 **Start walk → Path walk.**
 1. Tap where you're standing on the drawing.
 2. Tap **● Start walk** and press record on the X4 at the same time.
-3. Walk anywhere. **📍 I'm here** lets you tap your spot along the way; do it once at the far end if you'll come back to the start.
+3. Walk anywhere. Nothing to tap along the way (**📍 I'm here** is optional).
 4. Tap **■ Stop walk** wherever you are, tap that spot on the drawing, then stop the X4.
+
+**Drawing scale (set once per drawing).** When a PDF drawing is added, the app reads the scale printed on it
+(e.g. `1/8" = 1'-0"`; the most common one if there are several) and shows it to confirm, or to pick from a list if it found none.
+A PDF page's paper size is known, so the scale gives real distance on the drawing. Drawings added from a picture can't be
+read that way: **⋯ → Drawing scale → Measure two points** (tap A and B, type the real distance). Starting a path walk on a
+drawing with no scale asks for it first. The scale is shared with the team and travels in walk files.
 
 How the path is built:
 - The phone counts steps and measures turns with the **gyroscope**: rotation around "down", so the phone's tilt doesn't matter. The turn direction is double-checked against the compass when the compass is usable. Steel and ductwork don't bend the gyro the way they do a compass.
-- The path's shape is fitted between the spots you tapped.
+- **Stop well away from the start** (the usual case): the walk's shape is turned and stretched to run from your start spot to your stop spot.
+- **Walk doubles back** (the stop is close to the start compared with how far you walked): stretching between two close spots blows up,
+  so the app traces the walk at real size (steps × stride × drawing scale), turns it to line up with the stop spot, and spreads the leftover drift along the walk.
+  In simulation: about 1 m off vs 3 m stretching. This needs the drawing scale.
+- **Stride learns itself.** It starts at 0.72 m (2'-4"); each path walk whose stop is well away from the start nudges it toward the real stride (stored on the phone).
 - Import the X4 video as usual. Photos land along the path, every 2, 3 or 5 seconds of walking.
 - On the drawing the path is a blue line. **Tap anywhere on it** for the 360 from that spot, and ‹ › walks along it. **Align → Whole walk** sets the view direction if it's off.
-- It's experimental. Accuracy depends on drift (likely a few meters on long walks); more "I'm here" taps make it tighter. A native app could use Apple's ARKit for centimeter tracking.
+- It's experimental. Accuracy depends on drift (likely a few meters on long walks). A native app could use Apple's ARKit for centimeter tracking.
 
 ### Logo patch under the camera
 
@@ -226,6 +236,7 @@ Run from `tools/` (needs Python 3 with Pillow, Node 18+ and Playwright):
 ```bash
 python3 make_testset.py                       # synthetic X4-style photos + tap log
 node test_match.js                            # 22 unit checks: EXIF, matching, zip
+node test_scale.js                            # 11 checks: reading drawing scales, path placement with the scale
 node test_zipblob.js                          # walk files with 300 MB entries
 node devserver.mjs 8771 &                     # serves docs/ like GitHub Pages (blank Microsoft IDs; --real-ms keeps them)
 node smoke.js http://localhost:8771/ <outdir>               # click through every screen; ANY error or missing file fails

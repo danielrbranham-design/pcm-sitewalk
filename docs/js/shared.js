@@ -57,7 +57,7 @@
           changed = true; continue;
         }
         const rec = { ...(l && !l.deleted ? l : { id: r.id, projectId: pid, created: now() }),
-          number: r.number, name: r.name, prefix: r.prefix, w: r.w, h: r.h, mdW: r.mdW, points: r.points || [], heading: r.heading || { mode: "travel", offset: 0 },
+          number: r.number, name: r.name, prefix: r.prefix, w: r.w, h: r.h, mdW: r.mdW, points: r.points || [], heading: r.heading || { mode: "travel", offset: 0 }, scale: r.scale || undefined, pxPerIn: r.pxPerIn || undefined,
           editedAt: r.editedAt, remoteFiles: r.files, updatedAt: now(), deleted: undefined };
         if (!rec.planBlob || !l || l.deleted || (l.remoteFiles && r.files && l.remoteFiles.v !== r.files.v)) {
           const get = (name) => MS.item(dest.driveId, data._setupId, name).then((it) => { if (!it) throw new Error("A drawing is missing from the job's setup folder"); return MS.download(it, dest.driveId); });
@@ -101,7 +101,7 @@
           createdBy: prev.createdBy || by, createdAt: prev.createdAt || now(), updatedBy: by, updatedAt: now(),
           project: { id: p.id, name: p.name, short: p.short || p.name, address: p.address || "", job: p.job || "", gc: p.gc || "", editedAt: p.editedAt || p.created || 0 },
           sheets: sheets.map((s) => s.deleted ? { id: s.id, deleted: true, editedAt: s.editedAt || s.updatedAt || now() }
-            : { id: s.id, number: s.number, name: s.name, prefix: s.prefix, w: s.w, h: s.h, mdW: s.mdW, points: s.points || [], heading: s.heading, editedAt: s.editedAt || s.created || 0, files: s.remoteFiles })
+            : { id: s.id, number: s.number, name: s.name, prefix: s.prefix, w: s.w, h: s.h, mdW: s.mdW, points: s.points || [], heading: s.heading, scale: s.scale || undefined, pxPerIn: s.pxPerIn || undefined, editedAt: s.editedAt || s.created || 0, files: s.remoteFiles })
         };
         try {
           const it = await MS.putFile(dest.driveId, setupDir.id, "project.json", new Blob([JSON.stringify(doc, null, 1)], { type: "application/json" }), remote && remote.etag ? remote.etag : "new");
