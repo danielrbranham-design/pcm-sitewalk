@@ -1,0 +1,69 @@
+// Path walk (test mode): no capture points — tap start, record, walk, stop, tap end; frames land on the walked path.
+// usage: node e2e_path.js <baseUrl> <outDir>
+const { chromium } = require("playwright");
+const path = require("path"), assert = require("assert");
+const [base, OUT] = [process.argv[2], process.argv[3]];
+let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; };
+(async () => {
+  const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.grantPermissions(["accelerometer", "gyroscope", "magnetometer"]).catch(() => {});
+  const p = await ctx.newPage(); const errs = [];
+  p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/404/.test(m.text())) errs.push(m.text()); });
+  const tap = async (sel) => { const el = await p.waitForSelector(sel, { state: "visible" }); await el.tap(); };
+  const ev = (fn, a) => p.evaluate(fn, a);
+  const toScreen = (x, y) => ev(([x, y]) => { const st = document.querySelector(".plan-stage"); const l = st.querySelector(".plan-layer"); const m = /translate3d\(([-\d.]+)px, ([-\d.]+)px.*scale\(([\d.e-]+)\)/.exec(l.style.transform); const r = st.getBoundingClientRect(); return [r.left + +m[1] + x * +m[3], r.top + +m[2] + y * +m[3]]; }, [x, y]);
+  console.log("\n=== Path walk ===");
+  await p.goto(base); await p.waitForSelector("#newProj");
+  const ids = await ev(async () => { const img = await (await fetch("data/m102/plan-md.jpg")).blob();
+    await Store.saveProject({ id: "pw", name: "Path test", short: "Path test", job: "999", address: "", gc: "" });
+    await Store.saveSheet({ id: "ps", projectId: "pw", number: "M-101", name: "Level 1", prefix: "L1", w: 2400, h: 1600, mdW: 2400, planBlob: img, planMdBlob: img, thumbBlob: img, points: [], heading: { mode: "travel", offset: 0 } }); return { pid: "pw", sid: "ps" }; });
+  const sheetUrl = `${base}#/p/${ids.pid}/s/${ids.sid}`;
+  await p.goto(sheetUrl); await p.waitForSelector("#startWalk");
+  ok((await p.textContent("#startWalk")).includes("Path walk"), "a drawing with no capture points still offers a Path walk");
+  await tap("#startWalk"); await p.waitForSelector('[data-m="path"]'); await p.waitForTimeout(450);
+  ok((await p.textContent('[data-m="path"]')).includes("No capture points"), "walk chooser has “Path walk (Test)”");
+  await tap('[data-m="path"]'); await p.waitForSelector("#main"); await p.waitForTimeout(900);
+  ok((await p.textContent("#main")).includes("Tap your start spot"), "first: tap your start spot on the drawing");
+  let s = await toScreen(400, 1200); await p.touchscreen.tap(s[0], s[1]); await p.waitForTimeout(400);
+  ok((await p.textContent("#main")).includes("Start walk"), "then: ● Start walk (press record on the X4 at the same time)");
+  await tap("#main"); await p.waitForTimeout(300);
+  // walk: 6 steps, a 90° right turn (gyro, phone flat), 6 steps
+  await ev(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const push = (z, alpha) => window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x: 0, y: 0, z }, rotationRate: { alpha: alpha || 0, beta: 0, gamma: 0 }, interval: 0.016 }));
+    const step = async () => { for (let i = 0; i < 4; i++) push(-13.5); await wait(40); for (let i = 0; i < 6; i++) push(-8.6); await wait(330); };
+    for (let k = 0; k < 6; k++) await step();
+    for (let i = 0; i < 50; i++) { push(-9.81, -90); await wait(20); } // ≈1 s at 90°/s, clockwise seen from above
+    for (let k = 0; k < 6; k++) await step(); });
+  const mid = await ev(async () => { const w = (await Store.walks("ps")).find((x) => x.status === "active"); return { steps: (w.steps || []).length, yaw: (w.gyro || []).slice(-1)[0] }; });
+  await tap("#main"); await p.waitForTimeout(300);
+  ok((await p.textContent("#main")).includes("Tap where you stopped"), "Stop → tap where you stopped");
+  s = await toScreen(1500, 300); await p.touchscreen.tap(s[0], s[1]);
+  await p.waitForSelector('[data-v="1"]'); ok((await p.textContent(".sheet")).includes("press STOP on the X4"), "then: press STOP on the X4");
+  await p.waitForTimeout(450); await tap('[data-v="1"]'); await p.waitForSelector("#vpick", { state: "attached" });
+  const wid = p.url().split("/import/")[1];
+  const w0 = await ev(async (w) => await Store.walk(w), wid);
+  ok(w0.anchors.length === 2 && w0.anchors[0].start && w0.anchors[1].end && w0.rec.end > w0.rec.start, "walk saved: start spot, stop spot, recording times");
+  ok(w0.steps.length >= 10 && w0.gyro.length > 5 && Math.abs(Math.abs(w0.gyro.slice(-1)[0][1]) - 90) < 25, `phone sensors recorded ${w0.steps.length} steps and a ${Math.round(w0.gyro.slice(-1)[0][1])}° turn (gyro)`);
+  // known timeline for the video: 200 s walk; 100 steps north then 100 steps east (gyro), start (400,1200) → stop (1400,200)
+  await ev(async (w) => { const x = await Store.walk(w), T = 1764500000000; const steps = [], gyro = [];
+    for (let k = 1; k <= 200; k++) { steps.push(T + k * 990); } for (let t = 0; t <= 200000; t += 300) gyro.push([T + t, t < 99500 ? 0 : 90]);
+    await Store.saveWalk({ ...x, rec: { start: T, end: T + 200000, stopAt: T + 200000 }, anchors: [{ id: "a0", x: 400, y: 1200, t: T, start: true }, { id: "a1", x: 1400, y: 200, t: T + 200000, end: true }], taps: [{ pointId: "a0", t: T }, { pointId: "a1", t: T + 200000 }], steps, gyro, compass: [] }); }, wid);
+  await p.reload(); await p.waitForSelector("#vpick", { state: "attached" }); await p.setInputFiles("#vpick", path.join(__dirname, "testset", "walkvideo.webm"));
+  await p.waitForSelector("#vGo"); ok((await p.textContent("#vEst")).includes("photos along your path"), "import: “About N photos along your path”");
+  await p.waitForTimeout(500); await tap("#vGo"); await p.waitForFunction(() => /\?w=/.test(location.hash), null, { timeout: 60000 }); await p.waitForTimeout(900);
+  const fr = await ev(async (w) => (await Store.rawShots(w)).filter((s) => s.kind === "trail").map((s) => ({ x: s.x, y: s.y, t: s.takenAt })).sort((a, b) => a.t - b.t), wid);
+  const corner = fr.reduce((b, f) => (Math.hypot(f.x - 400, f.y - 200) < Math.hypot(b.x - 400, b.y - 200) ? f : b), fr[0]);
+  ok(fr.length > 20 && fr.every((f) => f.x != null), `${fr.length} photos placed along the path (no capture points)`);
+  ok(Math.hypot(corner.x - 400, corner.y - 200) < 120, `path bends where you turned: closest frame to the corner is at ${corner.x},${corner.y} (a straight line would pass near 900,700)`);
+  if (await p.$(".scrim .btn[data-close]")) { await p.waitForTimeout(450); await tap(".scrim .btn[data-close]"); await p.waitForTimeout(400); }
+  await p.screenshot({ path: `${OUT}/path-01-drawing.png` });
+  ok((await p.textContent("#hint")).includes("photos along your path") && !!(await p.$("#viewWalk")), "drawing: path shown, “▶ View this walk”");
+  s = await toScreen(400, 700); await p.touchscreen.tap(s[0], s[1]); await p.waitForSelector(".v-title", { timeout: 10000 });
+  ok(p.url().includes("/t~"), "tap anywhere on the path → the 360 from that spot");
+  ok(!!(await p.$("#alignBtn")), "Align is available for path walks (face the way you walked → Whole walk)");
+  await tap("#next"); await p.waitForTimeout(600); ok(p.url().includes("/t~"), "› steps along the path");
+  await browser.close();
+  console.log(errs.length ? "ERRORS:\n" + errs.join("\n") : `\n${n} checks passed, no page errors`);
+  if (errs.length) process.exit(1);
+})().catch((e) => { console.error("FAILED:", e.message); process.exit(1); });

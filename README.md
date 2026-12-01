@@ -66,6 +66,21 @@ One video per walk instead of exporting photos one at a time, and no dependence 
 
 Tested with a generated video whose color encodes time: every dot frame came from the exact expected moment. **Not yet tested:** real X4 exports, and how fast iPhone Safari pulls frames from 5.7K/8K 360 video. A laptop is the fallback for big files.
 
+### Path walk (test): no capture points
+
+**Start walk → Path walk.**
+1. Tap where you're standing on the drawing.
+2. Tap **● Start walk** and press record on the X4 at the same time.
+3. Walk anywhere. **📍 I'm here** lets you tap your spot along the way; do it once at the far end if you'll come back to the start.
+4. Tap **■ Stop walk** wherever you are, tap that spot on the drawing, then stop the X4.
+
+How the path is built:
+- The phone counts steps and measures turns with the **gyroscope**: rotation around "down", so the phone's tilt doesn't matter. The turn direction is double-checked against the compass when the compass is usable. Steel and ductwork don't bend the gyro the way they do a compass.
+- The path's shape is fitted between the spots you tapped.
+- Import the X4 video as usual. Photos land along the path, every 2, 3 or 5 seconds of walking.
+- On the drawing the path is a blue line. **Tap anywhere on it** for the 360 from that spot, and ‹ › walks along it. **Align → Whole walk** sets the view direction if it's off.
+- It's experimental. Accuracy depends on drift (likely a few meters on long walks); more "I'm here" taps make it tighter. A native app could use Apple's ARKit for centimeter tracking.
+
 ### Logo patch under the camera
 
 The spot straight below the 360 camera, the bottom 20°, is covered with a white disc and the company mark. That hides the hardhat (on a helmet mount) or the top of the person carrying the camera.
@@ -220,6 +235,7 @@ node e2e_backup.js http://localhost:8771/ <outdir>          # saving walks, orig
 node e2e_onedrive.js http://localhost:8771/ <outdir>        # OneDrive save, auto-save + job folder vs a fake Microsoft Graph
 node e2e_team.js http://localhost:8771/ <outdir>            # two/three people sharing one job setup
 node e2e_video.js http://localhost:8771/ <outdir>           # 360 video walks, steps+compass, viewer, timeline, settings
+node e2e_path.js http://localhost:8771/ <outdir>            # path walk (test): no capture points, gyro path, tap the path → 360
 ```
 
 **Results (headless Chromium):**

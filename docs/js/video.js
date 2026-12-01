@@ -18,9 +18,10 @@
     const last = new Map(T.map((t) => [t.pointId, t]));
     const out = T.map((t) => (last.get(t.pointId) === t ? { kind: "360", pointId: t.pointId, t: t.t, ...posOf(t.pointId) } : { kind: "trail", t: t.t, ...posOf(t.pointId), pass: t.pointId }));
     const steps = (motion && motion.steps) || [], compass = (motion && motion.compass) || [];
+    const heads = gyroHeadings((motion && motion.gyro) || [], compass); // gyro if we have it (steel and ducts don't bend it), else compass
     const segs = [];
     for (let i = 0; i < T.length - 1; i++) {
-      const a = T[i], b = T[i + 1], sg = segment(a.t, b.t, posOf(a.pointId), posOf(b.pointId), steps, compass);
+      const a = T[i], b = T[i + 1], sg = segment(a.t, b.t, posOf(a.pointId), posOf(b.pointId), steps, heads);
       segs.push(sg);
       let prev = a.t;
       for (let t = a.t + every * 1000; t < b.t - every * 500; t += every * 1000) {
@@ -30,6 +31,22 @@
       }
     }
     return { frames: out.sort((a, b) => a.t - b.t).map((f, i) => ({ ...f, seq: i })), segs };
+  }
+  /** Gyro headings, with the turn direction double-checked against the compass (big turns must agree); else compass. */
+  function gyroHeadings(gyro, compass) {
+    if (gyro.length < 5) return compass;
+    let sign = 1;
+    if (compass.length > 10) {
+      let agree = 0;
+      for (let k = 0; k + 7 < gyro.length; k += 7) {
+        const g0 = gyro[k], g1 = gyro[k + 7], c0 = headingAt(compass, g0[0]), c1 = headingAt(compass, g1[0]);
+        if (c0 == null || c1 == null) continue;
+        const dg = g1[1] - g0[1], dc = ((c1 - c0) % 360 + 540) % 360 - 180;
+        if (Math.abs(dg) > 30 && Math.abs(dc) > 30) agree += Math.sign(dg) === Math.sign(dc) ? 1 : -1;
+      }
+      if (agree < -1) sign = -1; // the compass clearly turns the other way: this phone reports rotation mirrored
+    }
+    return gyro.map(([t, h]) => [t, h * sign]);
   }
   const lowerCount = (arr, t) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= t) lo = m + 1; else hi = m; } return lo; };
   function headingAt(compass, t) {
@@ -222,10 +239,20 @@
   // ---------- the phone's motion sensors during a video walk ----------
   /** Step counter (from the accelerometer) + compass samples. start() must be called from a tap (iPhone asks permission). */
   function motion(seed) {
-    let f = 9.81, up = false, lastStep = 0, lastC = 0;
-    const M = { on: false, steps: ((seed && seed.steps) || []).slice(), compass: ((seed && seed.compass) || []).slice(), onStep: null };
+    let f = 9.81, up = false, lastStep = 0, lastC = 0, gx = 0, gy = 0, gz = -9.81, yaw = 0, lastT = 0, lastG = 0;
+    const M = { on: false, steps: ((seed && seed.steps) || []).slice(), compass: ((seed && seed.compass) || []).slice(), gyro: ((seed && seed.gyro) || []).slice(), onStep: null };
+    if (M.gyro.length) yaw = M.gyro[M.gyro.length - 1][1];
     const m = (e) => {
       const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+      // turning: rotation rate around "down" (gravity), so it works however the phone is tilted. Integrated → heading (relative)
+      const now0 = Date.now(), rr = e.rotationRate;
+      gx = gx * 0.9 + a.x * 0.1; gy = gy * 0.9 + a.y * 0.1; gz = gz * 0.9 + a.z * 0.1;
+      if (rr && rr.alpha != null && lastT) {
+        const gn = Math.hypot(gx, gy, gz) || 9.81, dt = Math.min(0.2, (now0 - lastT) / 1000);
+        yaw += ((rr.beta || 0) * gx + (rr.gamma || 0) * gy + (rr.alpha || 0) * gz) / gn * dt; // + = turned right (iPhone axes)
+        if (now0 - lastG >= 300) { lastG = now0; M.gyro.push([now0, Math.round(yaw * 10) / 10]); }
+      }
+      lastT = now0;
       f = f * 0.75 + Math.hypot(a.x, a.y, a.z) * 0.25; // smoothed total acceleration (≈ 9.8 standing still)
       const now = Date.now();
       if (!up && f > 10.7 && now - lastStep > 280) up = true;        // foot strike: a bump above gravity…

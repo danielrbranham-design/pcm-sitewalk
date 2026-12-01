@@ -13,6 +13,9 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 2. **Test copy:** Daniel creates an empty public repo `pcm-sitewalk-test` and adds `https://danielrbranham-design.github.io/pcm-sitewalk-test/` as a second SPA redirect URI in Entra. Then run `tools/publish_test.sh` and turn on Pages (main, root).
 3. **Insta360 SDK** (optional, long lead): apply at insta360.com/sdk. A native iPhone app wrapping this one could start and stop the camera and pull files with no Insta360 app. That's weeks of work, and only worth deciding once approved.
 
+## Being tested
+- **Path walk (v2.10, labeled Test):** no capture points. Tap start → record → walk → Stop → tap end. The path comes from steps + the gyro, fitted to the tapped spots, and you tap anywhere on the path for the 360. Next: Daniel walks the office and judges the drift. If it's good, consider making it the main walk and adding "tap a spot → every date" comparison. If it's not, the precise version is ARKit in a native app.
+
 ## Ideas on the table (not built)
 - **Video drop-in:** export the video into the job's OneDrive folder, and the app finds it and offers "Make the photos?" from any device.
 - **Raw-file test:** read the X4's raw `.insv` straight off the memory card and stitch it in the app (no Insta360 software). Needs one sample raw file from Daniel to judge seam quality.

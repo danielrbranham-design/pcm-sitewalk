@@ -548,3 +548,4 @@ body.inst-test::after { content: "TEST COPY"; position: fixed; top: calc(var(--s
 .proj-head > .home-link { justify-content: flex-start; margin-top: 0; }
 @media (min-width: 700px) { .home-actions { max-width: 480px; } }
 .card.promo + .card, .card.promo + .section-title { margin-top: 16px; }
+.mode-tag.test { background: #6b7682; }
