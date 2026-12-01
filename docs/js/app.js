@@ -242,7 +242,8 @@
     shell(`
       ${activeHtml.join("")}
       <div class="proj-head"><div><h1 class="page-title">Projects</h1><p class="page-sub" style="margin-bottom:6px">360° photos at fixed capture points on your drawings.</p></div>
-        <div class="btn-row">${MS.available() && MS.configured() ? `<button class="btn primary" id="joinJob">${I.folder} Join a job</button><button class="btn" id="newProj">${I.plus} New project</button>` : `<button class="btn primary" id="newProj">${I.plus} New project</button>`}<button class="btn" id="openWalk">${I.file} Open a walk file</button></div></div>
+        <div class="home-actions${MS.available() && MS.configured() ? "" : " one"}">${MS.available() && MS.configured() ? `<button class="btn primary" id="joinJob">${I.folder} Join a job</button><button class="btn" id="newProj">${I.plus} New project</button>` : `<button class="btn primary" id="newProj">${I.plus} New project</button>`}</div>
+        <button class="home-link" id="openWalk">${I.file} Have a walk file? Open it</button></div>
       <a class="card promo" href="#/how" style="margin-top:16px">${howArt(0, "promo-art")}<div><h3>How it works</h3><p>Drop capture points once → record the walk → photos land on the drawing.</p></div><span class="chev">${I.chev}</span></a>
       ${mine.length ? `<div class="section-title">My projects</div><div class="grid cols-2">${cards.filter((c) => !c.p.sample).map(card).join("")}</div>` : `<div class="card empty-card"><b>No projects of your own yet.</b><p class="card-meta">Create one, add a drawing, drop capture points, then walk it with the X4.</p></div>`}
       <div class="section-title">Sample projects</div>

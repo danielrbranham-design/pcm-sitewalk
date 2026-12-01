@@ -538,3 +538,13 @@ body.inst-test::after { content: "TEST COPY"; position: fixed; top: calc(var(--s
 /* project card without walks yet: show the drawing instead of an empty block */
 .proj-media.plan-hero { background-color: #fff; background-size: contain; background-repeat: no-repeat; background-position: center; }
 .proj-media .proj-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.7); font-weight: 700; font-size: 14px; }
+/* home: two equal main actions, the rare one as a quiet link */
+.home-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.home-actions.one { grid-template-columns: 1fr; }
+.home-actions .btn { width: 100%; justify-content: center; white-space: nowrap; min-height: 50px; }
+.home-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 2px; border: 0; background: none; color: var(--brand-navy); font-weight: 700; font-size: 14.5px; cursor: pointer; }
+.home-link svg { width: 16px; height: 16px; }
+.proj-head > .home-actions, .proj-head > .home-link { flex: 1 1 100%; }
+.proj-head > .home-link { justify-content: flex-start; margin-top: 0; }
+@media (min-width: 700px) { .home-actions { max-width: 480px; } }
+.card.promo + .card, .card.promo + .section-title { margin-top: 16px; }
