@@ -608,8 +608,8 @@
     const s = sheetModal(`<h2>How are you shooting?</h2>
       <button class="mode-opt rec" data-m="video">${I.camera}<span><b>360 video walk <em class="mode-tag">Recommended</em></b><small>Insta360 X4 in timelapse mode. Start recording, tap each capture point as you pass it, stop. Then pick the video — the photos land on the drawing by themselves.</small></span></button>
       <button class="mode-opt" data-m="photo">${I.camera}<span><b>iPhone photos</b><small>No 360 camera. Your phone's camera opens at each capture point and the photo is saved there instantly.</small></span></button>
-      <button class="mode-opt" data-m="path">${I.walk}<span><b>Path walk <em class="mode-tag test">Test</em></b><small>No capture points. Tap where you start, record with the X4, walk anywhere, stop and tap where you are. Tap anywhere on your path later to see the 360.</small></span></button>
-      <details class="mode-more"><summary>More options</summary>
+      <details class="mode-more"${sheet.points.length ? "" : " open"}><summary>More options</summary>
+        <button class="mode-opt" data-m="path">${I.walk}<span><b>Path walk <em class="mode-tag test">Test</em></b><small>No capture points: phone sensors only, so expect the path to be off by a few meters. Tap where you start, record with the X4, walk, stop and tap where you are.</small></span></button>
         <button class="mode-opt" data-m="360">${I.camera}<span><b>X4 photo by photo</b><small>Tap “I'm at” and press the camera shutter at each capture point, then export and import the photos (placed in the order you took them).</small></span></button>
       </details>
       <button class="btn" style="width:100%;margin-top:6px" data-close>Cancel</button>`, "Start walk");
@@ -789,7 +789,14 @@
     const pv = new PlanView(stage, {
       width: ctx.sheet.w, height: ctx.sheet.h, srcs: ctx.sheet.srcs, mdWidth: ctx.sheet.mdWidth, deferFull: true, labels: "zoom", cluster: false, pad: 8,
       initial: (v) => { const p = pts[walk.cursor] || pts[pts.length - 1]; v.fitBounds(...bounds(pts, Math.max(ctx.sheet.w, ctx.sheet.h) * 0.03), false, 0.5); if (p && v.s < v.fitScale() * 1.6) v.centerOn(p.x, p.y, v.s * 1.8); },
-      onPin: (p) => pointMenu(p)
+      onPin: (p) => pointMenu(p),
+      onTap: (x, y) => { // one tap on an empty spot → "add a capture point here?"; a double-tap still zooms
+        const [sx, sy] = pv.toScreen(x, y), now = performance.now(), lt = capturePage.lastTap;
+        clearTimeout(capturePage.tapTimer);
+        if (lt && now - lt.t < 320 && Math.hypot(lt.x - sx, lt.y - sy) < 30) { capturePage.lastTap = null; return pv.zoomAt(2.2, sx, sy, true); }
+        capturePage.lastTap = { t: now, x: sx, y: sy };
+        capturePage.tapTimer = setTimeout(() => addHere(x, y), 340);
+      }
     });
     stage.insertBefore(pv.el, stage.firstChild);
     document.getElementById("zIn").onclick = () => pv.zoomAt(1.8, pv.vw / 2, pv.vh / 2, true);
@@ -828,7 +835,7 @@
       document.querySelectorAll("#thumbs [data-del]").forEach((b) => b.onclick = async () => { if (await ask("Delete this photo?", "Delete", true)) { await Store.deleteShot(b.dataset.del); await loadPhotos(); render(false); } });
       const lastTap = walk.log[walk.log.length - 1];
       const lp = lastTap && pts.find((p) => p.id === lastTap.pointId);
-      const msg = videoMode && !recording() ? "Start recording on the camera first." : videoMode && (!lastTap || !lp) ? `<span class="ok">●</span> Recording since ${fmtTime(walk.rec.start)} — tap each capture point as you pass it.`
+      const msg = videoMode && !recording() ? "Start recording on the camera first." : videoMode && (!lastTap || !lp) ? `<span class="ok">●</span> Recording since ${fmtTime(walk.rec.start)} — tap each capture point as you pass it. Blocked? Skip it. Extra spot? Tap the drawing there.`
         : !lastTap || !lp ? (photoMode ? "Stand on the highlighted capture point and take a photo." : "Stand on the highlighted capture point, then tap the big button.")
         : lastTap.type === "skip" ? `${esc(lp.label)} skipped`
         : lastTap.type === "photo" ? `<span class="ok">✓</span> Photo saved to ${esc(lp.label)} at ${fmtTime(lastTap.t)}`
@@ -868,6 +875,22 @@
       } catch (err) { toast("Couldn't save that photo: " + (err.message || err), 4000); }
       busy = false; render(false);
     };
+    // A spot that isn't on the plan (a detour around a blocked area, something worth a photo): tap the drawing there.
+    async function addHere(x, y) {
+      if (!ctx.editable || (videoMode && !recording())) return;
+      const c = await choose("Add a capture point here?", "For a spot that isn't on your plan, like a detour around a blocked area. It's added to the drawing for future walks too.",
+        [["add", photoMode ? "Add it and take photos here" : "Add it — I'm here now", "primary"]]);
+      if (c !== "add") return;
+      const pre = ctx.sheet.prefix || "P";
+      const nums = pts.map((q) => +(/-(\d+)$/.exec(q.label || "") || [0, 0])[1]);
+      const np = { id: Store.uid(), label: `${pre}-${pad2(Math.max(0, ...nums) + 1)}`, x: Math.round(x), y: Math.round(y), added: walk.id };
+      pts.splice(Math.min(walk.cursor, pts.length), 0, np); // it's where you are now, so it goes next in the walk order
+      await Store.updateSheet(ctx.sheet.id, { points: pts.map(({ added, ...q }) => q), editedAt: Date.now() });
+      Shared.schedule(ctx.project.id);
+      if (walk.pointsAt) walk.pointsAt.push({ id: np.id, x: np.x, y: np.y });
+      if (photoMode) { walk.cursor = pts.indexOf(np); await persist(); render(true); toast(`${np.label} added — take its photo`); }
+      else { await logPoint(np); toast(`${np.label} added and logged`); }
+    }
     function pointMenu(pin) {
       const p = pts.find((q) => q.id === pin.id); if (!p) return;
       const s = sheetModal(`<h2>${esc(p.label)}</h2><p class="card-meta" style="margin:-6px 0 14px">Stop ${pts.indexOf(p) + 1} of ${pts.length}${photos.has(p.id) ? ` · ${photos.get(p.id).length} photo${photos.get(p.id).length > 1 ? "s" : ""}` : ""}</p>

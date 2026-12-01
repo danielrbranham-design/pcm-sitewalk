@@ -3,7 +3,7 @@
 The things that matter beyond the code. Kept current so a new chat (or a compacted one) loses nothing.
 How the app works is in README.md; how to change, test and ship it is in CLAUDE.md.
 
-## Where things stand (Dec 2026, v2.11.0)
+## Where things stand (Dec 2026, v2.12.0)
 - **Live:** https://danielrbranham-design.github.io/pcm-sitewalk/. Everyone uses the Home Screen app (not a Safari tab: they keep separate storage).
 - **Walk types:** 360 video walk (recommended: X4 in **timelapse**, 0.5 s interval, 5.7K, export 4K if offered), iPhone photos, X4 photo-by-photo (under More options).
 - **Saving:** finished walks save to the job's OneDrive folder by themselves once Microsoft sign-in works. Until then: Save to Files. The cloud light shows anything not saved.
@@ -18,6 +18,8 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 
 - **First office test (Dec 1):** the shape was right (out, over, back) but squashed to about half the real north-south distance. Suspects: steps missed with the phone held steady, and no "I'm here" at the far point. Walk file analysis: only 30 of ~50 steps counted (nothing from 5–10 s, the first leg), while gyro and compass agreed on the turns. v2.10.2 replaces the fixed-threshold step counter with an adaptive one on the vertical bounce (hand-held 14/14, pocket 14/14, still 0). Path walks now record the raw bounce (25/s) in the walk file. Next: another office walk with one "I'm here" at the far point, then send the walk file.
 - **Start + stop only (v2.11, Dec 1):** Daniel won't tap "I'm here" mid-walk, and the stop is almost never the start. The drawing scale is now read off the PDF at upload (confirm/pick; picture drawings: measure two points). Simulation: with the stop well away from the start, the old stretch-between-spots fit is already ~1 m off, the same as real-size tracing, so it's kept there. Real size (scale × learned stride) is used only when the walk doubles back (~1 m vs 3 m off). The first office walk's squash was the missed steps (fixed in 2.10.2), not the method. Next: a fresh office walk on an architectural PDF, start and stop only, then send the walk file.
+- **Second office walk (v2.11, Dec 1): still off. Decision: capture-point video walks are the main method; path walk moved under More options (Test).** The walk file showed gyro and compass agreeing, but the phone (held while carrying the X4) read ~30° off on north/south legs, and ~10 steps were counted while moving around at the desk. Over 40 steps the sensors put the stop ~20 m from the start vs ~7 m real, so the fit squashed the walk ~3×. Phone-only start/stop tracking can't reliably get the right room. Ideas if path walks come back: drag-a-photo-to-fix after the walk, wall-constrained matching from PDF walls, or ARKit in a native app.
+- **On-the-fly changes in a capture-point walk (v2.12):** blocked area → Skip (or tap a dot → "Make it the next capture point" to go out of order); extra spot not on the plan → tap the drawing there → "Add it — I'm here now" (added to the drawing for future walks, and logged).
 - **Drawings for path walks:** use clear **architectural** plans, not mechanical. On the 5th-floor CD interiors sheet the walls are cleanly the heaviest lines (1.02 pt), and the furniture is light gray. Wall snapping looks feasible on that kind of sheet.
 
 ## Ideas on the table (not built)

@@ -66,7 +66,11 @@ One video per walk instead of exporting photos one at a time, and no dependence 
 
 Tested with a generated video whose color encodes time: every dot frame came from the exact expected moment. **Not yet tested:** real X4 exports, and how fast iPhone Safari pulls frames from 5.7K/8K 360 video. A laptop is the fallback for big files.
 
-### Path walk (test): no capture points
+### Changing plans mid-walk
+- **Area blocked:** tap **Skip**. To go in a different order, tap any capture point → **Make it the next capture point** (or **I'm at … now**).
+- **A spot that isn't on the plan** (a detour, something worth a photo): tap the drawing there → **Add it — I'm here now**. It's added to the drawing (next label number) for future walks and logged for this one. A double-tap still zooms.
+
+### Path walk (test, under More options): no capture points
 
 **Start walk → Path walk.**
 1. Tap where you're standing on the drawing.

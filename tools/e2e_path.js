@@ -92,6 +92,17 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const [dl] = await Promise.all([p.waitForEvent("download"), tap("#bkGo")]); const zp = require("path").join(OUT, "path-walk.zip"); await dl.saveAs(zp);
   const man = JSON.parse(require("child_process").execSync(`unzip -p ${zp} walk.json`).toString());
   ok(man.walk.anchors.length === mf.a && man.walk.steps.length === mf.s && man.walk.gyro.length === mf.g, "walk file carries the path walk's start/stop spots and the phone's sensor readings");
+  console.log("Capture-point walk: add a spot that isn't on the plan, mid-walk");
+  await ev(async () => { const img = await (await fetch("data/m102/plan-md.jpg")).blob();
+    await Store.saveSheet({ id: "cs", projectId: "pw", number: "M-102", name: "Level 2", prefix: "L2", w: 2400, h: 1600, mdW: 2400, planBlob: img, planMdBlob: img, thumbBlob: img,
+      points: [{ id: "c1", label: "L2-01", x: 400, y: 400 }, { id: "c2", label: "L2-02", x: 2000, y: 400 }], heading: { mode: "travel", offset: 0 } }); });
+  await p.goto(`${base}#/p/pw/s/cs`); await p.waitForTimeout(900); await tap("#startWalk"); await p.waitForSelector('[data-m="video"]'); await p.waitForTimeout(450); await tap('[data-m="video"]');
+  await p.waitForSelector("#here"); await tap("#here"); await p.waitForTimeout(300); await tap("#here"); await p.waitForTimeout(400); // recording, then L2-01
+  await tap("#zFit"); await p.waitForTimeout(700); const q = await toScreen(1200, 800); await p.touchscreen.tap(q[0], q[1]); await p.waitForSelector('[data-k="add"]'); await p.waitForTimeout(450);
+  ok((await p.textContent(".sheet")).includes("Add a capture point here?"), "tap an empty spot during the walk → “Add a capture point here?”");
+  await tap('[data-k="add"]'); await p.waitForTimeout(600);
+  const add = await ev(async () => { const s = await Store.sheet("cs"); const w = (await Store.walks("cs"))[0]; return { pts: s.points.map((x) => x.label), taps: w.taps.map((t) => s.points.find((x) => x.id === t.pointId).label), here: document.getElementById("here").textContent }; });
+  ok(add.pts.join() === "L2-01,L2-03,L2-02" && add.taps.join() === "L2-01,L2-03" && add.here.includes("L2-02"), `new capture point L2-03 added where you are, logged, then on to L2-02 (${add.pts.join(", ")})`);
   await browser.close();
   console.log(errs.length ? "ERRORS:\n" + errs.join("\n") : `\n${n} checks passed, no page errors`);
   if (errs.length) process.exit(1);
