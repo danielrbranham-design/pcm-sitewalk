@@ -37,9 +37,11 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok((await p.textContent("#here")).includes("Camera is recording"), "first step: “● Camera is recording” (press record, then tap)");
   await tap("#here"); await p.waitForTimeout(300);
   ok((await p.textContent("#here")).includes("I'm at L1-01") && (await p.textContent("#last")).includes("Recording since"), "then: “I'm at L1-01 — tap as you pass it”");
-  await ev(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const push = (z) => window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x: 0, y: 0, z } }));
-    for (let k = 0; k < 3; k++) { for (let i = 0; i < 4; i++) push(13.5); await wait(40); for (let i = 0; i < 6; i++) push(8.6); await wait(330); } });
-  ok((await p.textContent("#sub")).includes("3 steps"), "walk screen counts your steps (phone motion sensors on)");
+  // ~2 s of realistic walking (small bounce at 1.7 steps/s, 60 readings/s)
+  await ev(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const t0 = performance.now();
+    while (performance.now() - t0 < 2100) { const t = (performance.now() - t0) / 1000; window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x: 0, y: 0, z: -(9.81 + 0.8 * Math.sin(2 * Math.PI * 1.7 * t)) }, rotationRate: { alpha: 0, beta: 0, gamma: 0 } })); await wait(16); } });
+  const nSteps = +((/(\d+) steps/.exec(await p.textContent("#sub")) || [])[1] || 0);
+  ok(nSteps >= 2 && nSteps <= 5, `walk screen counts your steps (${nSteps} for ~3.5)`);
   await tap("#here"); await p.waitForTimeout(200); await tap("#here"); await p.waitForTimeout(200);
   await tap("#end"); await p.waitForSelector('[data-v="1"]');
   ok((await p.textContent(".sheet")).includes("Press STOP on the camera"), "End: “Press STOP on the camera, then tap…”");
@@ -47,7 +49,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const wid = p.url().split("/import/")[1];
   ok((await p.textContent("h1")).includes("Import video"), "ending goes straight to “Import video”");
   const w0 = await ev(async (w) => await Store.walk(w), wid);
-  ok(w0.rec && w0.rec.start && w0.rec.end > w0.rec.start && w0.taps.length === 2 && w0.steps && w0.steps.length === 3, "walk saved recording start/stop + 2 dot taps + the 3 steps");
+  ok(w0.rec && w0.rec.start && w0.rec.end > w0.rec.start && w0.taps.length === 2 && w0.steps && w0.steps.length === nSteps, "walk saved recording start/stop + 2 dot taps + the steps");
   // make the timeline known: walked 200 s, video is 20 s → timelapse ×10; dots at 20, 60, 100, 140 s
   await ev(async (w) => { const x = await Store.walk(w); const T = 1764500000000; await Store.saveWalk({ ...x, rec: { start: T, end: T + 200000 }, taps: [20, 60, 100, 140].map((s, i) => ({ pointId: "v" + i, t: T + s * 1000 })) }); }, wid);
   await p.reload(); await p.waitForSelector("#vpick", { state: "attached" });
@@ -152,12 +154,11 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok(pr.how === "path" && Math.abs(pr.corner.x - 100) <= 30 && Math.abs(pr.corner.y - 0) <= 30, `compass + steps: the route bends where you turned (corner at ${pr.corner.x},${pr.corner.y} — a straight line would put it near 350,250)`);
   ok(pr.how2 === "steps" && pr.still === 0, "steps: no frames while you stood still; spacing follows your steps");
   const sd = await ev(async () => {
-    const M = VideoWalk.motion(); await M.start(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const push = (z) => window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x: 0, y: 0, z } }));
-    for (let k = 0; k < 6; k++) { for (let i = 0; i < 4; i++) push(13.5); await wait(40); for (let i = 0; i < 6; i++) push(8.6); await wait(330); }
+    const M = VideoWalk.motion(); await M.start(); const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const t0 = performance.now();
+    while (performance.now() - t0 < 3530) { const t = (performance.now() - t0) / 1000; window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x: 0, y: 0, z: -(9.81 + 1.2 * Math.sin(2 * Math.PI * 1.7 * t)) }, rotationRate: { alpha: 0, beta: 0, gamma: 0 } })); await wait(16); }
     M.stop(); return M.steps.length;
   });
-  ok(sd === 6, `step counter: 6 simulated footsteps → ${sd} steps`);
+  ok(sd >= 5 && sd <= 7, `step counter: ~6 footsteps of realistic walking → ${sd} steps`);
   // a doorway dot passed twice (in, then back out): every pass is a checkpoint, nothing dropped
   const dd = await ev(() => {
     const pos = { D: { x: 0, y: 0 }, R: { x: 100, y: 0 }, E: { x: 0, y: 200 } };
