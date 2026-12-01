@@ -173,6 +173,22 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok(tl.length === 3 && tl[0].includes("viewing") && /Sep/.test(tl[2]), "timeline lists every date at this dot, newest first, with photos");
   await tap('.tl-item:nth-child(3)'); await p.waitForFunction(() => location.hash.includes("m201-2026-09-22"));
   ok(true, "tapping a date jumps to that walk's photo at the same dot");
+  // logo patch under the camera (display only)
+  const np = await ev(async () => {
+    const src = "data/m101/2026-11-17/p01.jpg", t0 = performance.now();
+    const url = await window.nadirPatch(src); const ms = Math.round(performance.now() - t0);
+    const load = (u) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+    const [a, b] = [await load(src), await load(url)];
+    const px = (img, x, y) => { const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext("2d"); g.drawImage(img, 0, 0); return [...g.getImageData(x, y, 1, 1).data].slice(0, 3); };
+    const H = a.naturalHeight, W = a.naturalWidth, yRing = Math.round(H * (1 - 16 / 180)); // 16° above straight down: white part of the disc, outside the logo
+    return { ms, blob: url.startsWith("blob:"), ring: px(b, W / 4, yRing), topA: px(a, W / 3, H / 3), topB: px(b, W / 3, H / 3), size: [b.naturalWidth, b.naturalHeight] };
+  });
+  ok(np.blob && np.size[0] === 4096 && np.ring.every((v) => v > 235) && np.topA.every((v, i) => Math.abs(v - np.topB[i]) < 12), `logo patch: white disc painted over the spot under the camera, rest of the 360 unchanged (took ${np.ms} ms)`);
+  await p.goto(`${base}#/settings`); await p.waitForSelector("#nadirOn");
+  ok(await p.isChecked("#nadirOn"), "Settings → 360 photos: “Logo patch under the camera” is on by default");
+  await tap("#nadirOn"); ok(await ev(() => !Store.nadirPatch()), "…and can be turned off"); await tap("#nadirOn");
+  await p.goto(`${base}#/p/cedar/s/m101/v/m101-2026-11-17/m101-pt01`); await p.waitForSelector(".pnlm-render-container canvas", { state: "attached", timeout: 20000 }); await p.waitForTimeout(800);
+  ok(await ev(() => !!document.querySelector(".pano-preview.gone")), "360 viewer opens with the patch on (no errors)");
   // walk file round trip keeps the route frames
   await p.goto(`${sheetUrl}?w=${wid}&backup=1`); await p.waitForSelector("#bkGo"); await p.waitForTimeout(450);
   const [dl] = await Promise.all([p.waitForEvent("download"), tap("#bkGo")]);

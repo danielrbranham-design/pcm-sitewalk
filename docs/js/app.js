@@ -1372,9 +1372,14 @@
       </div></div>`;
     let gal = null;
     const pano = !shot ? (gal = gallery(document.getElementById("panoHost"), here, 0), { yaw: 0, pitch: 0, hfov: 100, viewer: null, destroy() { gal.destroy(); } })
-      : createPano(document.getElementById("panoHost"), { src: shot.url, preview: shot.previewUrl, yaw: norm(startHeading - off + 180) - 180, hfov: startHfov,
+      : createPano(document.getElementById("panoHost"), { src: shot.url, preview: shot.previewUrl, nadir: Store.nadirPatch(), yaw: norm(startHeading - off + 180) - 180, hfov: startHfov,
       onLoad: (api, low) => { if (low) { const n = document.createElement("div"); n.className = "offline-note"; n.textContent = "Offline — showing low-res copy"; $app.querySelector(".viewer").appendChild(n); } } });
     const heading = () => norm(pano.yaw + off);
+    // logo patch: get the next and previous photos ready in the background, so ‹ › stays instant
+    if (shot && Store.nadirPatch() && window.nadirPatch) {
+      const urlFor = (key) => { if (!key) return null; if (String(key).startsWith("t~")) { const t = trail.find((x) => "t~" + x.id === key); return t && t.url; } const s2 = shotsM && shotsM.get(key); return s2 && s2.url; };
+      setTimeout(() => { for (const k of [i + 1, i - 1]) { const u = seq[k] && urlFor(seq[k].id); if (u) window.nadirPatch(u).catch(() => {}); } }, 600);
+    }
     window.__viewer = { yaw: () => pano.yaw, heading: () => heading() }; // read-only, for tests
     // mini-map
     const mm = document.getElementById("mm");
@@ -1550,7 +1555,7 @@
       }
       if (!shot) { const n = document.createElement("div"); n.className = "no-photo"; n.innerHTML = `<b>No photo at ${esc(st.pt.label)}</b><span>on ${walkLabel(w, done)}</span>`; pane.appendChild(n); return; }
       offs[k] = headingOffset(sheet, w, st.pt.id, shot);
-      const p = createPano(pane, { src: shot.url, preview: shot.previewUrl, yaw: norm(heading - offs[k] + 180) - 180, pitch, hfov, compact: true });
+      const p = createPano(pane, { src: shot.url, preview: shot.previewUrl, nadir: Store.nadirPatch(), yaw: norm(heading - offs[k] + 180) - 180, pitch, hfov, compact: true });
       p.key = key; panos[k] = p;
       pane.insertBefore(p.el, pane.firstChild);
     }
@@ -2048,6 +2053,8 @@
         ${await msSection()}
         <h3>Saving to OneDrive</h3>
         <label class="check-row"><input type="checkbox" id="autoUp" ${Store.autoUpload() ? "checked" : ""}><span><b>Save finished walks automatically</b><small>When you're signed in to Microsoft and the job folder is set, each finished walk saves to the job folder by itself (and tries again later if there's no signal). Turn off to only save by hand, e.g. to save cellular data.</small></span></label>
+        <h3>360 photos</h3>
+        <label class="check-row"><input type="checkbox" id="nadirOn" ${Store.nadirPatch() ? "checked" : ""}><span><b>Logo patch under the camera</b><small>Covers the spot straight below the 360 camera with the company logo, hiding the hardhat or the top of the person carrying it. Display only — the saved photos aren't changed.</small></span></label>
         <h3>Full-size originals</h3>
         <label class="check-row"><input type="checkbox" id="keepOrig" ${Store.keepOriginals() ? "checked" : ""}><span><b>Keep full-size originals</b><small>Off by default: the app keeps viewing copies only (4096×2048 for 360s), which keeps phones and OneDrive small. Turn on to also keep the untouched camera file in the walk saved to OneDrive (about 25–30 MB per X4 photo). The originals are always still on the camera's memory card.</small></span></label>
         <h3>App version</h3>
@@ -2071,6 +2078,7 @@
       } catch (err) { b.disabled = false; b.textContent = "Check for updates"; toast("Couldn't check — no signal?"); }
     };
     document.getElementById("autoUp").onchange = (e) => { Store.setAutoUpload(e.target.checked); toast(e.target.checked ? "Finished walks will save to OneDrive by themselves" : "Walks save to OneDrive only when you tap Save"); if (e.target.checked) autoUpload(); else updateLight(); };
+    document.getElementById("nadirOn").onchange = (e) => { Store.setNadirPatch(e.target.checked); toast(e.target.checked ? "Logo patch on" : "Logo patch off"); };
     document.getElementById("keepOrig").onchange = (e) => { Store.setKeepOriginals(e.target.checked); toast(e.target.checked ? "Full-size originals will be kept" : "New photos won't keep full-size originals"); };
     document.getElementById("wipe").onclick = async () => { if (await ask("Delete all your projects from this phone?", "Delete everything", true, "Sample jobs stay. Walks already saved to OneDrive are not affected.")) { await Store.clearAll(); toast("Deleted from this phone"); go("#/"); } };
   }

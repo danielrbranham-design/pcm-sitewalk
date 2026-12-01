@@ -66,6 +66,13 @@ One video per walk instead of exporting photos one at a time, and no dependence 
 
 Tested with a generated video whose color encodes time: every dot frame came from the exact expected moment. **Not yet tested:** real X4 exports, and how fast iPhone Safari pulls frames from 5.7K/8K 360 video. A laptop is the fallback for big files.
 
+### Logo patch under the camera
+
+The spot straight below the 360 camera, the bottom 20°, is covered with a white disc and the company mark. That hides the hardhat (on a helmet mount) or the top of the person carrying the camera.
+- It's display only: the viewer shows a patched copy, and saved photos and walk files are never changed.
+- About 0.5 s per 360 the first time. The next and previous photos are patched in the background so ‹ › stays instant, and only the last 8 copies are kept in memory.
+- Turn it off in **Settings → 360 photos**.
+
 ### Auto-upload and the timeline
 
 - **Auto-upload.** When you're signed in to Microsoft and the job folder is set, every finished walk uploads to the job folder by itself. There's no backup screen; a small banner shows progress. Anything not uploaded yet (no signal, or not signed in) is retried when the app opens, comes back to the front, or gets signal. It never opens a sign-in page in the background. Turn it off in **Settings → Saving to OneDrive**.

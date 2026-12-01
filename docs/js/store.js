@@ -77,6 +77,9 @@
     uid,
     /** Full-size originals are OFF unless turned on in About (viewing copies only by default). */
     keepOriginals() { try { return localStorage.getItem("sw-keep-originals") === "1"; } catch (e) { return false; } },
+    /** Logo patch over the spot under the camera in 360s (display only). On unless turned off in Settings. */
+    nadirPatch() { try { return localStorage.getItem("sw-nadir") !== "0"; } catch (e) { return true; } },
+    setNadirPatch(on) { try { localStorage.setItem("sw-nadir", on ? "1" : "0"); } catch (e) {} },
     /** Finished walks upload to the job's OneDrive folder by themselves (on unless turned off in About). */
     autoUpload() { try { return localStorage.getItem("sw-auto-upload") !== "0"; } catch (e) { return true; } },
     setAutoUpload(on) { try { localStorage.setItem("sw-auto-upload", on ? "1" : "0"); } catch (e) {} },
