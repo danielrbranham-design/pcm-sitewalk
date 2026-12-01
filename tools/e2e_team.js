@@ -124,8 +124,9 @@ const waitText = (p, sel, s, t) => p.waitForFunction(([sel, s]) => { const e = d
     await Store.replaceShots(w.id, pts.map((p) => ({ id: Store.uid(), pointId: p.id, kind: "360", blob: pano, previewBlob: prev, takenAt: t, originalBlob: new Blob([big], { type: "image/jpeg" }), originalName: "X4.jpg", originalType: "image/jpeg", originalSize: big.length })));
     return w.id;
   }, [sid, pts]);
-  await D.goto(`${base}#/p/${pid}/s/${sid}?w=${wid}&backup=1`); await D.waitForSelector("#bkUp"); await D.waitForTimeout(450); await D.tap("#bkUp");
-  await waitText(D, ".sheet h2", "Backed up", 60000);
+  // finishing a walk with the job folder set + signed in: it uploads by itself
+  await D.goto(`${base}#/p/${pid}/s/${sid}?w=${wid}&backup=1`);
+  await waitText(D, "#autoBk", "backed up to OneDrive", 60000);
   const zipIt = sw().children.map((i) => items.get(i)).find((c) => /_walk\.zip$/.test(c.name));
   ok(zipIt && zipIt.name === "250134_M-101_2026-11-30_with-originals_walk.zip", "Alex's walk uploaded to the job folder: " + (zipIt && zipIt.name));
   const zipManifestHasFolder = zipIt.content.includes(Buffer.from('"oneDrive"'));

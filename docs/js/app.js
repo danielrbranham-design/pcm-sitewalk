@@ -485,7 +485,10 @@
     }
     if (q.backup === "1" && done[wi]) {
       history.replaceState(null, "", `${ctx.base}?w=${done[wi].id}`);
-      setTimeout(() => backupDialog(ctx, done[wi], { afterWalk: true, onDone: refreshWalk }), 350);
+      canAutoUpload(ctx.project).then((auto) => {
+        if (auto) { autoBanner("☁ Uploading this walk to OneDrive…"); autoUpload(); }
+        else setTimeout(() => backupDialog(ctx, done[wi], { afterWalk: true, onDone: refreshWalk }), 350);
+      });
     }
     $app.querySelectorAll(".chip").forEach((b) => b.onclick = () => {
       wi = +b.dataset.i;
@@ -1720,6 +1723,62 @@
     };
     return s;
   }
+  // ---------- AUTO-UPLOAD ----------
+  // Finished walks go to the job folder's "SiteWalk 360" by themselves when Microsoft sign-in works and the job folder is set.
+  // Never opens a sign-in page in the background; retries when the app opens, comes back to the front, or gets signal.
+  const autoState = { busy: false, again: false };
+  function autoBanner(html, cls, ms) {
+    let b = document.getElementById("autoBk");
+    if (!html) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("div"); b.id = "autoBk"; b.className = "auto-bk"; document.body.appendChild(b); }
+    b.className = "auto-bk " + (cls || ""); b.innerHTML = html;
+    clearTimeout(autoBanner.t); if (ms) autoBanner.t = setTimeout(() => b.remove(), ms);
+  }
+  async function canAutoUpload(project) {
+    if (!project || project.sample || !(project.oneDrive && project.oneDrive.driveId) || !Store.autoUpload() || Sync.enabled) return false;
+    if (!MS.available() || !MS.configured()) return false;
+    return !!(await MS.user().catch(() => null));
+  }
+  async function autoUpload() {
+    if (autoState.busy) { autoState.again = true; return; }
+    if (/\/(walk|import)\//.test((location.hash || "") + "/")) return; // not while walking or importing
+    autoState.busy = true; let done = 0;
+    try {
+      for (const p of await Store.projects()) {
+        if (!(await canAutoUpload(p))) continue;
+        for (const sh of await Store.sheets(p.id)) for (const w of await Store.walks(sh.id)) {
+          if (w.sample || w.status !== "done") continue;
+          const n = (await Store.shots(w.id)).length;
+          if (Store.backedUp(w, n) !== false) continue;
+          const ctx = await sheetCtx(p.id, sh.id); if (!ctx) continue;
+          const lbl = `${esc(sh.number)} · ${fmtDate(w.date, true)}`;
+          autoBanner(`☁ Uploading ${lbl} to OneDrive… <b>0%</b>`);
+          MS.quiet = true;
+          try {
+            const dest = await MS.destination(p);
+            const inc = (await Store.rawShots(w.id)).some((x) => x.originalBlob);
+            const { blob, name } = await buildWalkFile(ctx, w, inc, (k, t) => autoBanner(`☁ Packing ${lbl}… <b>${Math.round(k / t * 100)}%</b>`));
+            const item = await MS.upload(blob, name, dest, (sent, total) => autoBanner(`☁ Uploading ${lbl} to OneDrive… <b>${Math.round(sent / total * 100)}%</b>`));
+            await Store.markExported(w.id, inc);
+            if (inc) await Store.dropOriginals(w.id, "360");
+            const cur = await Store._get("walks", w.id); if (cur && item && item.id) await Store._put("walks", { ...cur, remoteItemIds: [...(cur.remoteItemIds || []), item.id] });
+            done++;
+          } finally { MS.quiet = false; }
+        }
+      }
+      if (done) {
+        autoBanner(`✓ ${done} walk${done > 1 ? "s" : ""} backed up to OneDrive`, "ok", 3500);
+        const h = (location.hash || "#/").split("?")[0];
+        if (/^#\/?$|^#\/p\/[^/]+(\/s\/[^/]+)?$/.test(h) && !document.querySelector(".scrim")) route();
+      }
+    } catch (e) {
+      autoBanner(e.code === "signin" ? `Walks aren't backing up: sign in to Microsoft (Menu → About).` : `☁ Not uploaded yet (${esc(e.message || e)}) — will retry when you have signal.`, "warn", 6000);
+    } finally {
+      autoState.busy = false;
+      if (autoState.again) { autoState.again = false; setTimeout(autoUpload, 1500); }
+    }
+  }
+
   async function buildWalkFile(ctx, w, includeOriginals, onProgress) {
     const files = [];
     const raw = ctx.sheet.sample ? null : await Store.rawSheet(ctx.sheet.id);
@@ -1939,6 +1998,8 @@
         ${Sync.enabled ? `<p><button class="btn" id="syncNow">${I.sync} Sync now</button></p>` : ""}
         <h3>Microsoft OneDrive</h3>
         ${await msSection()}
+        <h3>Uploading</h3>
+        <label class="check-row"><input type="checkbox" id="autoUp" ${Store.autoUpload() ? "checked" : ""}><span><b>Upload finished walks automatically</b><small>When you're signed in to Microsoft and the job folder is set, each finished walk goes to the job folder by itself (retries later if there's no signal). Turn off to only upload by hand, e.g. to save cellular data.</small></span></label>
         <h3>Full-size originals</h3>
         <label class="check-row"><input type="checkbox" id="keepOrig" ${Store.keepOriginals() ? "checked" : ""}><span><b>Keep full-size originals</b><small>Off by default: the app keeps viewing copies only (4096×2048 for 360s), which keeps phones and OneDrive small. Turn on to also keep the untouched camera file in the walk file you save to OneDrive (about 25–30 MB per X4 photo). The originals are always still on the camera's memory card.</small></span></label>
         <h3>Backing up</h3>
@@ -1962,6 +2023,7 @@
         else { b.disabled = false; b.textContent = "Check for updates"; toast(latest ? `You have the latest version (${latest})` : "Couldn't check — no signal?"); }
       } catch (err) { b.disabled = false; b.textContent = "Check for updates"; toast("Couldn't check — no signal?"); }
     };
+    document.getElementById("autoUp").onchange = (e) => { Store.setAutoUpload(e.target.checked); toast(e.target.checked ? "Finished walks will upload by themselves" : "Walks upload only when you tap Back up"); if (e.target.checked) autoUpload(); };
     document.getElementById("keepOrig").onchange = (e) => { Store.setKeepOriginals(e.target.checked); toast(e.target.checked ? "Full-size originals will be kept" : "New photos won't keep full-size originals"); };
     document.getElementById("wipe").onclick = async () => { if (await ask("Delete all your projects from this device?", "Delete everything", true, "Sample projects stay. Synced copies on the team server are not affected.")) { await Store.clearAll(); toast("Local data deleted"); go("#/"); } };
   }
@@ -2018,10 +2080,12 @@
     if (resume && resume.action === "jobfolder") location.replace(`#/p/${resume.pid}?jobfolder=1`);
     if (MS.lastError) toast("Microsoft sign-in: " + MS.lastError, 6000);
     Shared.onChange((pid, what) => { if (what === "error" && Shared.lastError) { toast("Team setup not updated yet: " + Shared.lastError + " — will retry.", 5000); Shared.lastError = ""; } });
-    window.addEventListener("online", async () => { for (const p of await Store.projects()) if (p.shared && p.shared.dirty) Shared.schedule(p.id, 500); });
+    window.addEventListener("online", async () => { for (const p of await Store.projects()) if (p.shared && p.shared.dirty) Shared.schedule(p.id, 500); setTimeout(autoUpload, 2000); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(autoUpload, 2500); });
     const syncReady = Sync.init();
     await Promise.race([syncReady, new Promise((r) => setTimeout(r, 1500))]);
     await route();
+    setTimeout(autoUpload, 3000); // anything finished but not backed up yet
     syncReady.then(() => { const h = (location.hash || "#/").split("?")[0]; if (Sync.enabled && /^#\/?$|^#\/p\/[^/]+(\/s\/[^/]+)?$/.test(h)) route(); });
     if ("serviceWorker" in navigator && location.protocol !== "file:" && !EMBEDDED) {
       // a new version finished downloading in the background → switch to it now (not in the middle of a walk or an import)

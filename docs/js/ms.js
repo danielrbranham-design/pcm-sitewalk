@@ -82,13 +82,16 @@
       await a.loginRedirect({ scopes: SCOPES, prompt: "select_account" });
     },
     async signOut() { const a = await this.app(); const acct = a && a.getActiveAccount(); if (acct) await a.logoutRedirect({ account: acct, postLogoutRedirectUri: this.redirectUri() }); },
+    /** quiet = true: never send the person to a Microsoft sign-in page (background uploads) — fail with code "signin" instead. */
     async token(resume) {
       if (window.__msTest) return window.__msTest.token;
       const a = await this.app();
       const acct = a.getActiveAccount();
-      if (!acct) { await this.signIn(resume); throw new Error("Signing in…"); }
+      const needSignIn = () => { const e = new Error("Sign in to Microsoft to upload (Menu → About)."); e.code = "signin"; return e; };
+      if (!acct) { if (this.quiet) throw needSignIn(); await this.signIn(resume); throw new Error("Signing in…"); }
       try { return (await a.acquireTokenSilent({ scopes: SCOPES, account: acct })).accessToken; }
       catch (e) {
+        if (this.quiet) throw needSignIn();
         try { sessionStorage.setItem("sw-ms-resume", JSON.stringify({ ...(resume || {}), hash: location.hash })); } catch (x) {}
         await a.acquireTokenRedirect({ scopes: SCOPES, account: acct });
         throw new Error("Signing in…");

@@ -58,7 +58,7 @@ async function upload(route) {
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await ctx.addInitScript(() => { window.__msTest = { token: "TEST-TOKEN", user: "afield@pcm.example" }; try { if (!localStorage.getItem("test-no-ms")) localStorage.setItem("sw-ms", JSON.stringify({ clientId: "11111111-2222-3333-4444-555555555555", tenantId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" })); } catch (e) {} });
+  await ctx.addInitScript(() => { window.__msTest = { token: "TEST-TOKEN", user: "afield@pcm.example" }; try { if (!localStorage.getItem("test-auto")) localStorage.setItem("sw-auto-upload", "0"); if (!localStorage.getItem("test-no-ms")) localStorage.setItem("sw-ms", JSON.stringify({ clientId: "11111111-2222-3333-4444-555555555555", tenantId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" })); } catch (e) {} });
   await ctx.route("https://graph.microsoft.com/**", graph);
   await ctx.route("https://upload.test/**", upload);
   const p = await ctx.newPage(); const errs = [];
@@ -166,6 +166,22 @@ async function upload(route) {
   await tap(".sheet [data-close]");
   await p.goto(`${base}#/p/${t2.pid}`); await p.waitForTimeout(500);
   ok((await p.textContent(".jf-card")).includes("Testing without OneDrive") && !!(await p.$("#jfPick")), "project page: “Testing without OneDrive” with Pick the job folder to switch later");
+  console.log("Finished walks upload by themselves");
+  await p.evaluate(() => { localStorage.setItem("test-auto", "1"); localStorage.setItem("sw-auto-upload", "1"); });
+  const nFiles = files.length;
+  const mkWalk = (date) => p.evaluate(async ([sid, date]) => { const t = Date.now(); const w = await Store.saveWalk({ id: Store.uid(), sheetId: sid, date, startedAt: t, endedAt: t, status: "done", mode: "photo", taps: [{ pointId: "pt0", t }], log: [], cursor: 1 });
+    const ph = await (await fetch("data/m102/thumb.jpg")).blob(); await Store.replaceShots(w.id, [{ id: Store.uid(), pointId: "pt0", kind: "photo", blob: ph, previewBlob: ph, takenAt: t }]); return w.id; }, [ids.sid, date]);
+  const wA = await mkWalk("2026-12-01");
+  await p.goto(`${base}#/p/${ids.pid}/s/${ids.sid}?w=${wA}&backup=1`);
+  await p.waitForFunction(() => document.getElementById("autoBk") && /backed up to OneDrive/.test(document.getElementById("autoBk").textContent), null, { timeout: 30000 });
+  ok(!(await p.$("#bkUp")) && files.length === nFiles + 1 && /2026-12-01_walk\.zip$/.test(files[files.length - 1].name), "walk finished → uploaded to the job folder by itself (no backup screen): " + files[files.length - 1].name);
+  ok(await p.evaluate(async (w) => !!(await Store.walk(w)).exportedAt, wA), "…and marked backed up");
+  await p.screenshot({ path: `${OUT}/od-04-auto.png` });
+  const wB = await mkWalk("2026-12-02");
+  await p.goto(`${base}#/`); await p.reload(); await p.waitForSelector("#newProj");
+  for (let k = 0; k < 60 && !(await p.evaluate(async (w) => !!(await Store.walk(w)).exportedAt, wB)); k++) await p.waitForTimeout(500);
+  ok(files.length === nFiles + 2, "a walk that wasn't backed up yet uploads when the app opens");
+  await p.evaluate(() => localStorage.setItem("sw-auto-upload", "0"));
   console.log("About screen");
   await p.goto(`${base}#/about`); await p.waitForSelector("#msTest");
   ok((await p.textContent("#app")).includes("Signed in to Microsoft as afield@pcm.example"), "About shows the Microsoft account");
