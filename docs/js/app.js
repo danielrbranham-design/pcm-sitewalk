@@ -380,7 +380,7 @@
     let pages;
     try {
       pages = await ImageIO.importDrawing(file, (i, n) => { s.querySelector("#dwgMsg").textContent = `Rendering page ${i} of ${n}…`; s.querySelector("#dwgBar").style.width = (i / n * 100) + "%"; });
-    } catch (e) { s.remove(); return toast(e.message || "Couldn't read that drawing", 4000); }
+    } catch (e) { s.remove(); return toast(/quota|space/i.test(String(e && e.message)) ? e.message : "Couldn't open that file as a drawing. Pick a PDF, or a picture (JPG or PNG) of the drawing.", 5000); }
     const base = file.name.replace(/\.[^.]+$/, "");
     const guess = /([A-Z]{1,2}-?\d{3}[A-Z]?)/i.exec(base);
     s.classList.add("form-pending");
@@ -522,7 +522,7 @@
       if (firstView && !ctx.active) actions.push(`<a class="btn primary" id="viewWalk" href="${ctx.base}/v/${w.id}/${firstView}">▶ View this walk</a>`);
       if (ctx.active) actions.push(`<a class="btn primary" href="${ctx.base}/walk/${ctx.active.id}">${I.walk} Resume walk</a>`);
       else if (sheet.points.length) actions.push(`<button class="btn ${firstView ? "" : "primary"}" id="startWalk">${I.walk} ${firstView ? "New walk" : "Start walk"}</button>`);
-      else if (ctx.editable) actions.push(`<a class="btn ${firstView ? "" : "primary"}" href="${ctx.base}/edit">${I.pin} Add capture points</a>`, `<button class="btn" id="startWalk">${I.walk} Path walk</button>`);
+      else if (ctx.editable) actions.push(`<a class="btn ${firstView ? "" : "primary"}" href="${ctx.base}/edit">${I.pin} Add capture points</a>`);
       if (w && !w.sample && w.mode !== "photo" && (pathWalk ? !trl.length : shots.size < Match.effectiveTaps(w.taps).length)) actions.push(`<a class="btn" href="${ctx.base}/import/${w.id}">${I.upload} ${w.mode === "video" || pathWalk ? "Import video" : "Import photos"}</a>`);
       if (done.length > 1) actions.push(`<a class="btn" href="${ctx.base}/compare?a=${done[Math.max(0, wi - 1)].id}&b=${w.id}">${I.compare} Compare</a>`);
       const nTrail = w ? (ctx.trails.get(w.id) || []).length : 0;
@@ -570,7 +570,7 @@
     document.getElementById("moreBtn").onclick = () => {
       const w = done[wi];
       const items = [];
-      if (!ctx.active && sheet.points.length) items.push(`<button class="menu-item" data-a="start">${I.walk}<span>Start walk<small>360 video, iPhone photos or X4 photos</small></span></button>`);
+      if (!ctx.active) items.push(`<button class="menu-item" data-a="start">${I.walk}<span>Start walk<small>${sheet.points.length ? "360 video, iPhone photos or X4 photos" : "Needs capture points (or try a path walk under More options)"}</small></span></button>`);
       if (ctx.editable) items.push(`<a class="menu-item" href="${ctx.base}/edit">${I.pin}<span>Edit capture points<small>${sheet.points.length} capture points · add, move, reorder</small></span></a>`);
       if (w && !w.sample && w.mode !== "photo") items.push(`<a class="menu-item" href="${ctx.base}/import/${w.id}">${I.upload}<span>${w.mode === "video" ? "Import video" : "Import photos"}<small>For the ${walkLabel(w, done)} walk</small></span></a>`);
       if (done.length > 1) items.push(`<a class="menu-item" href="${ctx.base}/compare${w ? `?a=${done[Math.max(0, wi - 1)].id}&b=${w.id}` : ""}">${I.compare}<span>Compare walks<small>Same capture point, two dates, side by side</small></span></a>`);
@@ -615,8 +615,13 @@
       <button class="btn" style="width:100%;margin-top:6px" data-close>Cancel</button>`, "Start walk");
     s.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-m]"); if (!b) return;
-      if (b.dataset.m !== "path" && !sheet.points.length) return toast("Add capture points first — or try a Path walk");
       s.remove();
+      if (b.dataset.m !== "path" && !sheet.points.length) {
+        if (!ctx.editable) return;
+        const c = await choose("Add capture points first", "This walk needs numbered capture points on the drawing to tap as you pass them. It takes a couple of minutes.", [["add", "Add capture points", "primary"]]);
+        if (c === "add") go(`${ctx.base}/edit`);
+        return;
+      }
       if (b.dataset.m === "path" && !sheet.scale && ctx.editable) {
         const c = await choose("Set the drawing scale first?", "A path walk turns your steps into distance on the drawing. Without the scale it can only stretch the path between your start and stop spots, which is much less accurate.", [["scale", "Set the scale (1 minute)", "primary"], ["go", "Walk without it"]]);
         if (c === "scale") return go(`${ctx.base}?scale=1`);
@@ -915,7 +920,14 @@
     document.getElementById("end").onclick = async () => {
       const n = photoMode ? pts.filter((p) => photos.has(p.id)).length : tapped().size;
       const detail = photoMode ? `${n} of ${pts.length} capture points have photos. They're already on the drawing.` : videoMode ? `${n} of ${pts.length} capture points tapped. Press STOP on the camera, then tap the button below right away.` : `${n} of ${pts.length} capture points logged. Next: export the photos from the Insta360 app and import them.`;
-      if (videoMode && !recording()) return toast("Start recording first (tap “Camera is recording”).");
+      // nothing captured: don't leave an empty walk behind (it would show up as a date with 0 photos)
+      if (!n && !(photos && photos.size)) {
+        const c = await choose(videoMode && !recording() ? "The walk never started" : photoMode ? "No photos on this walk" : "No capture points tapped",
+          videoMode && !recording() ? "“Camera is recording” was never tapped, so there's nothing to save." : photoMode ? "There's nothing to save." : "Without taps, the photos can't be placed on the drawing.",
+          [["discard", "Discard this walk", "danger"], ["keep", "Keep walking", "primary"]]);
+        if (c === "discard") { walk.status = "discarded"; if (motion) motion.stop(); await Store.deleteWalk(walk.id); toast("Walk discarded"); go(ctx.base, true); }
+        return;
+      }
       if (!(await ask(videoMode ? "Stop the camera" : "End this walk?", videoMode ? "Camera stopped — end walk" : "End walk", false, detail))) return;
       walk.status = "done"; walk.endedAt = Date.now();
       if (videoMode) { walk.rec = { ...walk.rec, end: walk.endedAt }; walk.log.push({ type: "rec-end", t: walk.endedAt }); walk.steps = motion.steps.slice(); walk.compass = motion.compass.slice(); walk.gyro = motion.gyro.slice(); motion.stop(); }

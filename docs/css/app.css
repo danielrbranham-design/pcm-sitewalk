@@ -224,7 +224,7 @@ body.fullscreen #app { height: 100%; }
 .minimap.expanded ~ .v-nav { display: none; }
 @media (min-width: 900px) { .minimap { width: 200px; height: 200px; } }
 .toast {
-  position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 100;
+  position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 400;
   background: rgba(14,20,28,.92); color: #fff; font-weight: 700; font-size: 14px; padding: 10px 16px; border-radius: 12px; max-width: 90vw; text-align: center;
   animation: toastin .2s ease-out;
 }
