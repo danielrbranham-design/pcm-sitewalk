@@ -95,8 +95,30 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok(p.url().includes("/t~") && !p.url().includes(trailId), "› steps forward to the next frame");
   const after = await deg(); const diff = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
   ok(diff(turned, fwd) > 20 && diff(after, fwd) <= 3, `after looking around (${turned}°), › faces the walking direction again (${after}°, route heads ${fwd}°)`);
-  await tap("#prev"); await p.waitForTimeout(300); await tap("#prev"); await p.waitForTimeout(500);
+  // direction-locked footage (this test video): stepping across the turn at L1-02 must turn the picture itself
+  ok((await ev(async (w) => (await Store.walk(w)).video.facing, wid)) === "fixed", "this video's picture doesn't turn with the walker → treated as direction-locked");
+  const nBefore = await ev(async (w) => (await Store.rawShots(w)).filter((s) => s.kind === "trail" && s.x < 900).sort((a, b) => b.takenAt - a.takenAt)[0].id, wid);
+  const nAfter = await ev(async (w) => (await Store.rawShots(w)).filter((s) => s.kind === "trail" && s.x > 900 && s.x < 1400).sort((a, b) => a.takenAt - b.takenAt)[0].id, wid);
+  await p.goto(`${sheetUrl}/v/${wid}/t~${nBefore}`); await p.waitForSelector(".v-title"); await p.waitForTimeout(700);
+  const y1 = await ev(() => window.__viewer.yaw());
+  await tap("#next"); await p.waitForTimeout(700); await tap("#next"); await p.waitForTimeout(700);
+  const onAfter = p.url().endsWith(nAfter); const y2 = await ev(() => window.__viewer.yaw()), h2 = await ev(() => window.__viewer.heading());
+  const turn = Math.round(((y2 - y1) % 360 + 540) % 360 - 180);
+  ok(onAfter && Math.abs(turn + 62) <= 4 && Math.abs(h2 - 59) <= 3, `stepping past the L1-02 corner turns the picture with the route (${turn}°, now facing ${Math.round(h2)}°)`);
+  await p.goto(`${sheetUrl}/v/${wid}/t~${trailId}`); await p.waitForSelector(".v-title"); await p.waitForTimeout(500);
+  await tap("#prev"); await p.waitForTimeout(500);
   ok(p.url().endsWith(`/v/${wid}/v0`), "‹ steps back onto the L1-01 dot photo");
+  // which way the picture faces: measure rotation on a real 360 photo, then decide "turns with you" vs "direction locked"
+  const fr = await ev(async () => {
+    const bm = await createImageBitmap(await (await fetch("data/m101/2026-11-17/p01.jpg")).blob());
+    const mk = (shiftDeg) => { const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const g = c.getContext("2d"); const px = shiftDeg / 360 * 2048; g.drawImage(bm, -px, 0, 2048, 1024); g.drawImage(bm, 2048 - px, 0, 2048, 1024); return c; };
+    const P = VideoWalk.profile(mk(0)), R = VideoWalk.profile(mk(90)), r45 = VideoWalk.rotation(P, VideoWalk.profile(mk(45)));
+    const fr3 = [{ x: 0, y: 0, kind: "trail" }, { x: 100, y: 0, kind: "360" }, { x: 100, y: 100, kind: "trail" }];
+    const brg = (a, b) => ((Math.atan2(b.x - a.x, -(b.y - a.y)) * 180 / Math.PI) + 360) % 360;
+    return { r45: Math.round(r45.deg), follow: VideoWalk.facing(fr3, [P, P, R], brg).facing, fixed: VideoWalk.facing(fr3, [P, P, P], brg).facing };
+  });
+  ok(Math.abs(fr.r45 - 45) <= 3, `measures how far the view turned between frames (45° turn → ${fr.r45}°)`);
+  ok(fr.follow === "follow" && fr.fixed === "fixed", "tells footage that turns with you from direction-locked footage");
   // a doorway dot passed twice (in, then back out): every pass is a checkpoint, nothing dropped
   const dd = await ev(() => {
     const pos = { D: { x: 0, y: 0 }, R: { x: 100, y: 0 }, E: { x: 0, y: 200 } };

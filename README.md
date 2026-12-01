@@ -41,7 +41,8 @@ One video per walk instead of exporting photos one at a time, and no dependence 
    - The app works out the timelapse speed itself: real walk time ÷ video length.
    - It shows the frame at the first dot. Nudge −/+ seconds if it's off (most walks need none), and you can check any other dot.
 6. **Make the photos.** A 360 photo at every dot, plus frames every 2, 3 or 5 seconds of walking along the route (or none). The route frames sit on straight lines between the dots and show as small dots on the plan.
-   - In the viewer, **‹ ›** steps through the walk frame by frame.
+   - In the viewer, **‹ ›** steps through the walk frame by frame, and each step faces the way you were walking.
+   - **Which way the picture faces:** some X4 footage turns with you; some is direction-locked (it keeps facing one way however you turn). On import the app compares frames before and after each turn on the route to tell which. Direction-locked is the default when it can't tell; the picture's front is assumed to face the way you started walking. If views are off, **Align → Whole walk** on any photo fixes the whole walk.
    - Frames are made on the device (phone or laptop). The video itself isn't stored or uploaded.
 
 Tested with a generated video whose color encodes time: every dot frame came from the exact expected moment. **Not yet tested:** real X4 exports, and how fast iPhone Safari pulls frames from 5.7K/8K 360 video. A laptop is the fallback for big files.

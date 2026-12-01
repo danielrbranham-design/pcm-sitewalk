@@ -81,6 +81,7 @@
   function headingOffset(sheet, walk, pointId, shot) {
     if (shot && shot.align != null) return shot.align;
     const h = walk.heading || { mode: "travel", offset: 0 };
+    if (walk.mode === "video" && walk.video && walk.video.facing !== "follow" && walk.video.c != null) return norm(walk.video.c + (h.offset || 0)); // direction-locked video
     return norm((h.mode === "travel" ? travelBearing(sheet, pointId) : 0) + (h.offset || 0));
   }
   function bounds(pts, m) {
@@ -900,7 +901,7 @@
       const msg = box.querySelector("#xMsg"), bar = box.querySelector("#xBar").style;
       box.querySelector("#xPeek").appendChild(src.video);
       box.querySelector("#xStop").onclick = () => { stop = true; };
-      const made = [];
+      const made = [], profs = [];
       try {
         const old = (await Store.rawShots(walk.id)).filter((x) => x.kind !== "photo").map((x) => x.id);
         let batch = [];
@@ -908,14 +909,15 @@
           if (stop) throw new Error("cancelled");
           const f = frames[k], dot = f.kind === "360";
           const g = await VideoWalk.grab(src, VideoWalk.videoTime(f.t, rec, scale, offset), dot ? 4096 : 2560, dot ? 1024 : 512);
-          const id = Store.uid(); made.push(id);
+          const id = Store.uid(); made.push(id); profs[k] = g.prof;
           batch.push({ id, kind: f.kind, pointId: dot ? f.pointId : undefined, x: f.x, y: f.y, seq: f.seq, src: "video", blob: g.blob, previewBlob: g.previewBlob, w: g.w, h: g.h, takenAt: Math.round(f.t), name: file.name, align: null });
           if (batch.length >= 6 || k === frames.length - 1) { await Store.putShotsRaw(walk.id, batch); batch = []; }
           bar.width = ((k + 1) / frames.length * 100) + "%"; msg.textContent = `Making photos… ${k + 1} of ${frames.length}`;
         }
         for (const id of old) await Store._del("shots", id); // replace an earlier import of this walk
         const raw = await Store._get("walks", walk.id);
-        await Store.saveWalk({ ...raw, video: { name: file.name, size: file.size, dur: src.dur, scale, offset, every }, changedAt: Date.now() });
+        const fc = VideoWalk.facing(frames, profs, bearing); // does the picture turn with you, or stay direction-locked?
+        await Store.saveWalk({ ...raw, video: { name: file.name, size: file.size, dur: src.dur, scale, offset, every, facing: fc.facing, turns: fc.turns, c: fc.c }, heading: { mode: "travel", offset: 0 }, changedAt: Date.now() });
         src.close(); if (lock) lock.release().catch(() => {});
         toast(`${frames.length} photos placed: ${taps.length} at dots${frames.length > taps.length ? `, ${frames.length - taps.length} along the route` : ""}`, 4500);
         go(`${ctx.base}?w=${walk.id}${Sync.enabled ? "" : "&backup=1"}`, true);
@@ -1286,7 +1288,12 @@
     const i = frames ? frames.findIndex((f) => f.key === pointId) : seq.indexOf(point);
     // direction of travel at this frame (camera front faces the way you walk)
     const frameBearing = (k) => { for (let d = 1; d < 6; d++) { const a = frames[k], b = frames[k + d], c = frames[k - d]; if (b && Math.hypot(b.x - a.x, b.y - a.y) > 2) return bearing(a, b); if (c && Math.hypot(a.x - c.x, a.y - c.y) > 2) return bearing(c, a); } return 0; };
-    let off = !shot ? 0 : shot.align != null ? shot.align : frames ? norm(frameBearing(i) + ((walk.heading && walk.heading.offset) || 0)) : headingOffset(sheet, walk, pointId, shot);
+    // video walks: "follow" = the picture's front turns with you (front = way you walk); otherwise the picture is
+    // direction-locked: its front keeps facing the direction you started walking (c). Align → Whole walk corrects either.
+    const vFollow = !!(walk.video && walk.video.facing === "follow");
+    const vC = walk.video && walk.video.c != null ? walk.video.c : frames ? frameBearing(0) : 0;
+    const vBase = (k) => (vFollow ? frameBearing(k) : vC);
+    let off = !shot ? 0 : shot.align != null ? shot.align : frames ? norm(vBase(i) + ((walk.heading && walk.heading.offset) || 0)) : headingOffset(sheet, walk, pointId, shot);
     const startHeading = memory.savedHeading != null ? memory.savedHeading.heading : (memory.lastView[ctx.base] && memory.lastView[ctx.base].pointId === pointId ? memory.lastView[ctx.base].heading : frames ? frameBearing(i) : travelBearing(sheet, pointId));
     const startHfov = memory.savedHeading != null ? memory.savedHeading.hfov : 100;
     memory.savedHeading = null;
@@ -1322,6 +1329,7 @@
       : createPano(document.getElementById("panoHost"), { src: shot.url, preview: shot.previewUrl, yaw: norm(startHeading - off + 180) - 180, hfov: startHfov,
       onLoad: (api, low) => { if (low) { const n = document.createElement("div"); n.className = "offline-note"; n.textContent = "Offline — showing low-res copy"; $app.querySelector(".viewer").appendChild(n); } } });
     const heading = () => norm(pano.yaw + off);
+    window.__viewer = { yaw: () => pano.yaw, heading: () => heading() }; // read-only, for tests
     // mini-map
     const mm = document.getElementById("mm");
     const mv = new PlanView(mm, {
@@ -1409,7 +1417,7 @@
       if (how === "photo") { await Store.patchShot(shot.id, { align: total }); off = total; shot.align = total; toast(`${point.label} aligned`); }
       else {
         const mode = (walk.heading && walk.heading.mode) || "travel";
-        const base = frames ? frameBearing(i) : mode === "travel" ? travelBearing(sheet, pointId) : 0;
+        const base = frames ? vBase(i) : mode === "travel" ? travelBearing(sheet, pointId) : 0;
         const heading2 = { mode, offset: norm(total - base) };
         const raw = await Store.walk(walk.id);
         await Store.saveWalk({ ...raw, heading: heading2 });

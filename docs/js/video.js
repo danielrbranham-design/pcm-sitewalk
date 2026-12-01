@@ -88,7 +88,46 @@
     const blob = await toBlob(c, 0.85);
     const p = canvas(PW, PW / 2); p.getContext("2d").drawImage(c, 0, 0, PW, PW / 2);
     const previewBlob = await toBlob(p, 0.8);
-    return { blob, previewBlob, w: W, h: H };
+    return { blob, previewBlob, w: W, h: H, prof: profile(c) };
+  }
+
+  // ---------- which way does the picture face? ----------
+  // Some X4 footage turns with you (the lens front = where you walk); some is "direction locked" (the picture keeps facing
+  // one compass direction however you turn). Comparing frames before and after each turn on the route tells which.
+  const N = 256;
+  /** Brightness across the middle band of a 360 frame, one value per 1.4° of heading, detail only (lighting removed). */
+  function profile(src) {
+    const c = canvas(N, 24), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(src, 0, src.height * 0.3, src.width, src.height * 0.4, 0, 0, N, 24);
+    const d = g.getImageData(0, 0, N, 24).data, col = new Float32Array(N);
+    for (let x = 0; x < N; x++) { let t = 0; for (let y = 0; y < 24; y++) { const i = (y * N + x) * 4; t += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; } col[x] = t / 24; }
+    const out = new Float32Array(N); let m = 0;
+    for (let x = 0; x < N; x++) { let a = 0; for (let k = -8; k <= 8; k++) a += col[(x + k + N) % N]; out[x] = col[x] - a / 17; m += out[x] * out[x]; }
+    m = Math.sqrt(m) || 1; for (let x = 0; x < N; x++) out[x] /= m;
+    return Array.from(out, (v) => Math.round(v * 1e4) / 1e4);
+  }
+  /** How many degrees the view turned from frame a to frame b (+ = turned right), and how clear the match is (0–1). */
+  function rotation(a, b) {
+    let best = -2, bs = 0;
+    for (let s = 0; s < N; s++) { let t = 0; for (let x = 0; x < N; x++) t += a[(x + s) % N] * b[x]; if (t > best) { best = t; bs = s; } }
+    const deg = bs * 360 / N;
+    return { deg: deg > 180 ? deg - 360 : deg, score: best };
+  }
+  const ang = (a, b) => { const d = ((b - a) % 360 + 540) % 360 - 180; return d; }; // signed a → b
+  /** frames: planned frames (with x,y,kind) in time order; profs: their profiles; bearing(p, q): plan bearing.
+      → { facing: "follow" | "fixed", turns, c } where c = direction of travel at the start (what the picture's front faced then). */
+  function facing(frames, profs, bearing) {
+    const dir = frames.map((f, k) => { for (let d = 1; d < 6; d++) { const n = frames[k + d], pr = frames[k - d]; if (n && Math.hypot(n.x - f.x, n.y - f.y) > 2) return bearing(f, n); if (pr && Math.hypot(f.x - pr.x, f.y - pr.y) > 2) return bearing(pr, f); } return 0; });
+    let turns = 0, fix = 0, fol = 0;
+    for (let k = 1; k < frames.length - 1; k++) {
+      if (frames[k].kind !== "360" || !profs[k - 1] || !profs[k + 1]) continue;
+      const d = ang(dir[k - 1], dir[k + 1]);
+      if (Math.abs(d) < 35) continue;
+      const r = rotation(profs[k - 1], profs[k + 1]);
+      if (r.score < 0.2) continue; // nothing to match (blank walls, dark)
+      turns++; fix += Math.min(Math.abs(r.deg), 90); fol += Math.min(Math.abs(r.deg - d), Math.abs(r.deg + d), 90);
+    }
+    return { facing: turns && fol + 12 * turns < fix ? "follow" : "fixed", turns, c: dir[0] || 0 };
   }
 
   /** Small preview (data URL) at video time vt — for the "line it up" check. */
@@ -105,5 +144,5 @@
   /** Show the frame at video time vt in the (on-screen) video element. */
   async function show(src, vt) { await seek(src.video, clamp(vt, 0, Math.max(0, src.dur - 0.04))); await nextFrame(src.video); }
 
-  window.VideoWalk = { plan, open, grab, peek, show, videoTime };
+  window.VideoWalk = { plan, open, grab, peek, show, videoTime, profile, rotation, facing };
 })();
