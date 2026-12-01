@@ -29,6 +29,15 @@ img { display: block; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
 .brand-name { font-weight: 800; font-size: 17px; letter-spacing: -.01em; white-space: nowrap; }
 .brand-sub { font-size: 11.5px; color: var(--brand-tan); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.brand-name, .brand-sub { overflow: hidden; text-overflow: ellipsis; }
+/* narrow phones: tighter header so the cloud light and menu never sit on top of the name */
+@media (max-width: 440px) {
+  .topbar-inner { gap: 6px; }
+  .brand { gap: 8px; flex: 1 1 auto; }
+  .brand-mark { width: 32px; height: 32px; }
+  .brand-name { font-size: 16px; }
+  .brand-sub { font-size: 9.5px; letter-spacing: .03em; }
+}
 .spacer { flex: 1; }
 .icon-btn {
   width: 44px; height: 44px; border-radius: 12px; border: 0; background: transparent; display: grid; place-items: center;
@@ -388,7 +397,11 @@ body.fullscreen #app { height: 100%; }
 .no-photo b { color: #fff; font-size: 16px; }
 .hint-card .grow { flex: 1 1 220px; }
 .hint-actions { flex: 0 1 auto; justify-content: flex-end; }
-@media (max-width: 520px) { .hint-actions { flex: 1 1 100%; } .hint-actions .btn { flex: 1; } }
+@media (max-width: 520px) {
+  .hint-actions { flex: 1 1 100%; }
+  .hint-actions .btn { flex: 1 1 0; white-space: nowrap; justify-content: center; }
+  .hint-actions .btn.primary { flex: 1 1 100%; } /* the main action gets its own full-width row */
+}
 .cap-ctrls { bottom: 12px; }
 
 /* Dialogs with text fields: pin to the top on phones so the iOS keyboard never covers them */
@@ -457,6 +470,8 @@ code { font-family: var(--font-mono); font-size: 12.5px; background: var(--surfa
 .jf-card.missing b svg { width: 20px; height: 20px; }
 .jf-card.missing p { margin: 6px 0 12px; font-size: 14.5px; }
 .jf-card > b, .jf-card > small { display: block; }
+.jf-card > b { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.jf-card > b svg { width: 20px; height: 20px; flex: none; color: var(--brand-navy); }
 .jf-row { display: flex; align-items: center; gap: 10px; }
 .jf-row svg, .jf-item svg { width: 22px; height: 22px; color: var(--brand-navy); flex: none; }
 .jf-row .grow b, .jf-item .grow b { display: block; font-size: 15px; word-break: break-word; }
@@ -519,3 +534,7 @@ body.inst-test::after { content: "TEST COPY"; position: fixed; top: calc(var(--s
 .mode-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 8px; background: var(--accent, #f26b1d); color: #fff; font-size: 11px; font-style: normal; font-weight: 800; vertical-align: 2px; }
 .mode-more { margin: 4px 0 2px; }
 .mode-more summary { cursor: pointer; color: var(--text-muted, #6b7682); font-weight: 700; padding: 8px 2px; }
+
+/* project card without walks yet: show the drawing instead of an empty block */
+.proj-media.plan-hero { background-color: #fff; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.proj-media .proj-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.7); font-weight: 700; font-size: 14px; }

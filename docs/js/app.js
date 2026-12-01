@@ -230,8 +230,8 @@
       cards.push({ p, sheets, photos, last, hero });
     }
     const card = ({ p, sheets, photos, last, hero }) => `<a class="card" href="#/p/${p.id}">
-      <div class="proj-media" style="background-image:url('${hero || ""}')${hero ? "" : ";background:#26364a"}">${p.sample ? '<span class="badge sample">Sample</span>' : '<span class="badge sample" style="background:var(--brand-navy)">My project</span>'}
-        ${sheets[0] && sheets[0].thumbUrl ? `<span class="plan-chip" style="background-image:url('${sheets[0].thumbUrl}')"></span>` : ""}</div>
+      <div class="proj-media${!hero && sheets[0] && sheets[0].thumbUrl ? " plan-hero" : ""}" style="background-image:url('${hero || (sheets[0] && sheets[0].thumbUrl) || ""}')${hero || (sheets[0] && sheets[0].thumbUrl) ? "" : ";background:#26364a"}">${hero || (sheets[0] && sheets[0].thumbUrl) ? "" : '<span class="proj-empty">No drawings yet</span>'}${p.sample ? '<span class="badge sample">Sample</span>' : '<span class="badge sample" style="background:var(--brand-navy)">My project</span>'}
+        ${hero && sheets[0] && sheets[0].thumbUrl ? `<span class="plan-chip" style="background-image:url('${sheets[0].thumbUrl}')"></span>` : ""}</div>
       <div class="card-body"><h2 class="card-title">${esc(p.name)}</h2><p class="card-meta">${esc(p.address || "No address")}${p.job ? " · Job " + esc(p.job) : ""}</p>
         <div class="stats"><span class="stat">${last ? `Last walk <b>${fmtDate(last)}</b>` : "No walks yet"}</span><span class="stat"><b>${photos}</b> photo${photos === 1 ? "" : "s"}</span><span class="stat"><b>${sheets.length}</b> drawing${sheets.length === 1 ? "" : "s"}</span></div></div></a>`;
     const activeHtml = [];
@@ -1109,7 +1109,7 @@
     const jf = p.oneDrive && p.oneDrive.jobFolder;
     if (!MS.available()) return jf ? `<div class="section-title">Job folder</div><div class="card jf-card"><b>${esc(jf.name)}</b><small>${esc(jf.path || "")}</small><p class="card-meta">Walks save to its “SiteWalk 360” folder (set in the installed app).</p></div>` : "";
     if (!MS.configured()) return `<div class="section-title">Job folder</div><div class="card jf-card"><p class="card-meta">Microsoft sign-in isn't set up yet (Settings → Microsoft OneDrive), so walks can't go to the job file automatically.</p></div>`;
-    if (!jf && p.skipFolder) return `<div class="section-title">Job folder</div><div class="card jf-card"><b>${I.folder} Testing without OneDrive</b><p class="card-meta">Walks stay on this phone. Back them up with <b>Save to Files</b>. When Microsoft sign-in works, pick the job folder to switch to OneDrive.</p><button class="btn primary" id="jfPick">${I.folder} Pick the job folder</button></div>`;
+    if (!jf && p.skipFolder) return `<div class="section-title">Job folder</div><div class="card jf-card"><b>${I.folder} Testing without OneDrive</b><p class="card-meta">Walks stay on this phone. Save them with <b>Save to Files</b>. When Microsoft sign-in works, pick the job folder to switch to OneDrive.</p><button class="btn primary" id="jfPick">${I.folder} Pick the job folder</button></div>`;
     if (!jf) return `<div class="section-title">Job folder</div><div class="card jf-card missing"><b>${I.folder} Job folder required</b><p>Pick this job's folder in OneDrive/Teams. Walks can't be started or saved until it's set.</p><button class="btn primary" id="jfPick">${I.folder} Pick the job folder</button></div>`;
     return `<div class="section-title">Job folder</div><div class="card jf-card ok"><div class="jf-row">${I.folder}<div class="grow"><b>${esc(jf.name)}</b><small>${esc(jf.path || "")}</small></div><span class="jf-badge ${p.oneDrive.checked ? "good" : "warn"}">${p.oneDrive.checked ? "✓ Matches job" : "⚠ Confirmed by hand"}</span></div>
       <p class="card-meta">Walks save to <b>${esc(jf.name)} › SiteWalk 360</b>.</p>
@@ -1348,7 +1348,7 @@
       <div class="v-top">
         <div class="v-row">
           <a class="glass-btn" href="${ctx.base}?w=${walk.id}" aria-label="Close 360 view">${I.close}</a>
-          <div class="v-title"><div class="t1">${esc(point.label)} · ${i + 1} of ${seq.length}${sheet.sample ? '<span class="sample-tag">SAMPLE</span>' : ""}</div>
+          <div class="v-title"><div class="t1">${esc(point.label)}${sheet.sample ? '<span class="sample-tag">SAMPLE</span>' : ""}</div>
             <div class="t2">${esc(sheet.number)} · ${walkLabel(walk, done)} · ${fmtTime((shot || here[0]).takenAt)}${shot ? "" : ` · ${here.length} phone photo${here.length > 1 ? "s" : ""}`}</div></div>
           ${canGyro ? `<button class="glass-btn" id="gyro" aria-pressed="false" aria-label="Look around by moving your phone">${I.gyro}</button>` : ""}
           ${shot && here.length ? `<button class="glass-btn" id="photosBtn" aria-label="Phone photos at this capture point">${I.camera}<span>${here.length}</span></button>` : ""}
@@ -1816,7 +1816,7 @@
       if (done) {
         light.busy = false; light.err = ""; await updateLight();
         const h = (location.hash || "#/").split("?")[0];
-        if (/^#\/?$|^#\/p\/[^/]+(\/s\/[^/]+)?$/.test(h) && !document.querySelector(".scrim")) refreshScreen();
+        if (/^#\/?$|^#\/p\/[^/]+(\/s\/[^/]+)?$/.test(h) && !document.querySelector(".scrim")) refreshScreen(h);
       }
     } catch (e) {
       light.err = e.code === "signin" ? "Walks can't save to OneDrive: sign in to Microsoft (Menu → Settings)." : `Not saved yet (${e.message || e}). The app tries again when it opens or gets signal.`;
@@ -2109,7 +2109,10 @@
     } finally { paintLight(); lightSoon(); } // the save-status light on every screen
   }
   /** Re-draw the current screen after background work — and if the person moved to another screen meanwhile, draw that one last. */
-  async function refreshScreen() { const h0 = location.hash; await route(); if (location.hash !== h0) await route(); }
+  async function refreshScreen(onlyIf) {
+    if (onlyIf && (location.hash || "#/").split("?")[0] !== onlyIf) return; // the person already moved on: nothing to refresh
+    const h0 = location.hash; await route(); if (location.hash !== h0) await route();
+  }
   window.SiteWalk = { route, importWalkFile };
 
   async function boot() {
