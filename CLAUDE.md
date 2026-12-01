@@ -7,6 +7,7 @@ Live app: https://danielrbranham-design.github.io/pcm-sitewalk/ (GitHub Pages, b
 Static PWA (no build step, no server). Plain JS in `docs/js/`, styles in `docs/css/app.css`, brand in `docs/theme.css`,
 text/IDs in `docs/config.js`. Libraries are vendored in `docs/vendor/` (Pannellum, PDF.js, MSAL).
 README.md explains the field workflow and the design decisions in detail.
+**Read STATUS.md first**: what is waiting on IT/Daniel, ideas on the table, and what was decided against (don't re-propose).
 
 - `app.js` screens/router · `store.js` IndexedDB on the phone · `ms.js` Microsoft sign-in + Graph (OneDrive) · `shared.js` team job setup
   in the job folder (`SiteWalk 360/_setup/project.json`) · `match.js`/`exif.js` photo↔point matching · `zip.js` walk files · `video.js` video walks (frames from X4 timelapse)
