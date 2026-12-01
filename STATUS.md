@@ -16,6 +16,9 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 ## Being tested
 - **Path walk (v2.10, labeled Test):** no capture points. Tap start → record → walk → Stop → tap end. The path comes from steps + the gyro, fitted to the tapped spots, and you tap anywhere on the path for the 360. Next: Daniel walks the office and judges the drift. If it's good, consider making it the main walk and adding "tap a spot → every date" comparison. If it's not, the precise version is ARKit in a native app.
 
+- **First office test (Dec 1):** the shape was right (out, over, back) but squashed to about half the real north-south distance. Suspects: steps missed with the phone held steady, and no "I'm here" at the far point. Next: Daniel sends the walk file (it now carries the sensor readings); replay it against his drawn true path and tune.
+- **Drawings for path walks:** use clear **architectural** plans, not mechanical. On the 5th-floor CD interiors sheet the walls are cleanly the heaviest lines (1.02 pt), and the furniture is light gray. Wall snapping looks feasible on that kind of sheet.
+
 ## Ideas on the table (not built)
 - **Video drop-in:** export the video into the job's OneDrive folder, and the app finds it and offers "Make the photos?" from any device.
 - **Raw-file test:** read the X4's raw `.insv` straight off the memory card and stitch it in the app (no Insta360 software). Needs one sample raw file from Daniel to judge seam quality.

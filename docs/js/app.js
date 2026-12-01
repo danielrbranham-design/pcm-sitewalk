@@ -1986,7 +1986,8 @@
     const manifest = { format: "pcm-sitewalk-walk", version: 2, exportedAt: new Date().toISOString(), app: CFG.productName, includesOriginals: !!includeOriginals,
       project: { id: p.id, name: p.name, short: p.short || p.name, address: p.address || "", job: p.job || "", gc: p.gc || "", sample: !!p.sample,
         ...(p.oneDrive && p.oneDrive.driveId ? { oneDrive: { driveId: p.oneDrive.driveId, id: p.oneDrive.id, name: p.oneDrive.name, webUrl: p.oneDrive.webUrl, jobFolder: p.oneDrive.jobFolder } } : {}) },
-      sheet: sheetMeta, walk: { id: w.id, date: w.date, mode: w.mode || "360", startedAt: w.startedAt, endedAt: w.endedAt || null, taps: w.taps, log: w.log || [], heading: w.heading || null, by: w.by || undefined, pointsAt: w.pointsAt || undefined, rec: w.rec || undefined, video: w.video || undefined }, shots };
+      sheet: sheetMeta, walk: { id: w.id, date: w.date, mode: w.mode || "360", startedAt: w.startedAt, endedAt: w.endedAt || null, taps: w.taps, log: w.log || [], heading: w.heading || null, by: w.by || undefined, pointsAt: w.pointsAt || undefined, rec: w.rec || undefined, video: w.video || undefined,
+        anchors: w.anchors || undefined, steps: w.steps || undefined, gyro: w.gyro || undefined, compass: w.compass || undefined }, shots };
     files.unshift({ name: "walk.json", data: new TextEncoder().encode(JSON.stringify(manifest, null, 1)) });
     const blob = await Zip.writeBlob(files, onProgress);
     const job = (p.job || p.short || "").toString().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -2056,7 +2057,8 @@
       }
       else if (prior && !(await ask("Replace the copy of this walk on this phone?", "Replace", false, `${fmtDate(m.walk.date)} on ${m.sheet.number}`))) { if (t) t.remove(); return; }
       await Store.saveWalk({ id: wid, sheetId: sid, date: m.walk.date, startedAt: m.walk.startedAt, endedAt: m.walk.endedAt, status: "done", mode: m.walk.mode || "360", taps: m.walk.taps, log: m.walk.log, cursor: 0, heading: m.walk.heading || { mode: "travel", offset: 0 },
-        ...(opts.remoteItemId ? { remoteItemIds: [opts.remoteItemId] } : {}), by: m.walk.by || undefined, pointsAt: m.walk.pointsAt || undefined, rec: m.walk.rec || undefined, video: m.walk.video || undefined }, true);
+        ...(opts.remoteItemId ? { remoteItemIds: [opts.remoteItemId] } : {}), by: m.walk.by || undefined, pointsAt: m.walk.pointsAt || undefined, rec: m.walk.rec || undefined, video: m.walk.video || undefined,
+        anchors: m.walk.anchors || undefined, steps: m.walk.steps || undefined, gyro: m.walk.gyro || undefined, compass: m.walk.compass || undefined }, true);
       if (prior && !prior.sample) for (const s of await Store.rawShots(wid)) await Store._del("shots", s.id);
       const res = await Store.replaceShots(wid, m.shots.map((s) => ({ id: s.id + (prior && prior.sample ? "-c" : ""), pointId: s.pointId, kind: s.kind || "360", w: s.w || undefined, h: s.h || undefined, takenAt: s.takenAt, name: s.name, align: s.align,
         ...(s.x != null ? { x: s.x, y: s.y, seq: s.seq } : {}), ...(s.src ? { src: s.src } : {}),
