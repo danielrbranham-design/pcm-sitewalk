@@ -35,6 +35,9 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 - iPhone panorama mode.
 - A separate "superintendent mode", checklists, PM reports, office-imports-for-supers hand-off.
 - Keeping originals by default (viewing copies only; originals are an opt-in setting).
+- Auto-placing capture points: from room tags (not reliable across drawings) or from wall line weights (glass fronts and partitions are drawn like furniture, so rooms can't be told apart). Capture points stay hand-placed.
+- "Draw your route" to place capture points by tracing.
+- Start-at-any-dot / follow-your-direction walk order. The walk stays in capture-point order (Skip, Back, tap a dot to log it out of order).
 
 ## Field facts learned the hard way
 - The Insta360 **phone app export stamps the export time**, not capture time, so X4 photo walks match by order. The camera's own `.insp` name has the real time.
