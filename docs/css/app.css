@@ -524,3 +524,9 @@ code { font-family: var(--font-mono); font-size: 12.5px; background: var(--surfa
 /* "looking forward" crop of the 360 frame: middle half of the width (≈180°), middle band of the height */
 .vi-peek.crop { aspect-ratio: 5 / 3; }
 .vi-peek.crop .vi-video { position: absolute; width: 200%; height: auto; max-width: none; left: -50%; top: 50%; transform: translateY(-50%); object-fit: fill; }
+/* timeline at a dot */
+.tl-list { flex: 1; overflow-y: auto; padding: 8px 12px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 12px; }
+.tl-item { display: block; width: 100%; border: 2px solid transparent; border-radius: 12px; padding: 0; background: #1b2430; color: #fff; text-align: left; overflow: hidden; }
+.tl-item.on { border-color: #f26b1d; }
+.tl-img { display: block; width: 100%; aspect-ratio: 2 / 1; background: #26364a center / cover no-repeat; }
+.tl-date { display: block; padding: 8px 12px; font-weight: 800; }

@@ -9,6 +9,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
 (async () => {
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] });
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true });
+  await ctx.grantPermissions(["accelerometer", "gyroscope", "magnetometer"]).catch(() => {});
   const p = await ctx.newPage(); const errs = [];
   p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/404/.test(m.text())) errs.push(m.text()); });
   const tap = async (sel, pg) => { const el = await (pg || p).waitForSelector(sel, { state: "visible" }); await el.tap(); };
@@ -30,6 +31,9 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok((await p.textContent("#here")).includes("Camera is recording"), "first step: “● Camera is recording” (press record, then tap)");
   await tap("#here"); await p.waitForTimeout(300);
   ok((await p.textContent("#here")).includes("I'm at L1-01") && (await p.textContent("#last")).includes("Recording since"), "then: “I'm at L1-01 — tap as you pass it”");
+  await ev(async () => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const push = (z) => window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x: 0, y: 0, z } }));
+    for (let k = 0; k < 3; k++) { for (let i = 0; i < 4; i++) push(13.5); await wait(40); for (let i = 0; i < 6; i++) push(8.6); await wait(330); } });
+  ok((await p.textContent("#sub")).includes("3 steps"), "walk screen counts your steps (phone motion sensors on)");
   await tap("#here"); await p.waitForTimeout(200); await tap("#here"); await p.waitForTimeout(200);
   await tap("#end"); await p.waitForSelector('[data-v="1"]');
   ok((await p.textContent(".sheet")).includes("Press STOP on the camera"), "End: “Press STOP on the camera, then tap…”");
@@ -37,7 +41,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const wid = p.url().split("/import/")[1];
   ok((await p.textContent("h1")).includes("Import video"), "ending goes straight to “Import video”");
   const w0 = await ev(async (w) => await Store.walk(w), wid);
-  ok(w0.rec && w0.rec.start && w0.rec.end > w0.rec.start && w0.taps.length === 2, "walk saved recording start/stop + 2 dot taps");
+  ok(w0.rec && w0.rec.start && w0.rec.end > w0.rec.start && w0.taps.length === 2 && w0.steps && w0.steps.length === 3, "walk saved recording start/stop + 2 dot taps + the 3 steps");
   // make the timeline known: walked 200 s, video is 20 s → timelapse ×10; dots at 20, 60, 100, 140 s
   await ev(async (w) => { const x = await Store.walk(w); const T = 1764500000000; await Store.saveWalk({ ...x, rec: { start: T, end: T + 200000 }, taps: [20, 60, 100, 140].map((s, i) => ({ pointId: "v" + i, t: T + s * 1000 })) }); }, wid);
   await p.reload(); await p.waitForSelector("#vpick", { state: "attached" });
@@ -65,12 +69,13 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
       t0: trail[0] && { x: trail[0].x, y: trail[0].y, red: await red(trail[0].blob), at: trail[0].takenAt }, video: (await Store.walk(w)).video, backup: !!(await Store.walk(w)).exportedAt };
   }, wid);
   ok(res.nd === 4 && res.dotPts.join() === "v0,v1,v2,v3", "a 360 photo at each of the 4 dots");
-  ok(res.nt >= 36 && res.nt <= 42, `${res.nt} frames along the route between dots (every 3 s of walking)`);
+  ok(res.nt >= 18 && res.nt <= 32 && res.video.still >= 8, `${res.nt} frames along the route between dots (every 3 s of walking); ${res.video.still} skipped where the camera stood still`);
   ok(res.w === 2048 && res.h === 1024, "frames are 360 (2:1) viewing copies");
   // L1-01 tapped at 20 s real, nudged +3 s → 23 s real ÷ 10 = 2.3 s of video → red ≈ 255 × 2.3 / 20 ≈ 29
   const exp = [23, 63, 103, 143].map((s) => 255 * (s / 10) / 20);
   ok(res.dotRed.every((r, i) => Math.abs(r - exp[i]) <= 6), `each dot's frame is from the right moment (red ${res.dotRed.join(", ")} vs expected ${exp.map(Math.round).join(", ")})`);
   ok(res.t0.x > 400 && res.t0.x < 900 && Math.abs(res.t0.red - 255 * ((res.t0.at - 1764500000000) / 1000 + 3) / 10 / 20) <= 6, "route frames sit between the dots on the plan and match their moment in the video");
+  ok(res.video.placed && res.video.placed.time === 3, "no step data on this test walk → route frames spaced evenly between dots (after dropping still ones)");
   ok(res.video && res.video.scale === 10 && res.video.offset === 3, "walk remembers the video, speed and nudge");
   ok((await p.textContent("#hint")).includes("video frames along the route"), "plan: “+ N video frames along the route (small dots)”");
   if (await p.$(".sheet [data-close]")) { await p.waitForTimeout(450); await tap(".sheet .btn[data-close]"); await p.waitForTimeout(400); }
@@ -119,13 +124,49 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   });
   ok(Math.abs(fr.r45 - 45) <= 3, `measures how far the view turned between frames (45° turn → ${fr.r45}°)`);
   ok(fr.follow === "follow" && fr.fixed === "fixed", "tells footage that turns with you from direction-locked footage");
+  const qs = await ev(async () => {
+    const bm = await createImageBitmap(await (await fetch("data/m101/2026-11-17/p01.jpg")).blob());
+    const mk = (filter) => { const c = document.createElement("canvas"); c.width = 1024; c.height = 512; const g = c.getContext("2d"); g.filter = filter; g.drawImage(bm, 0, 0, 1024, 512); return c; };
+    return { sharp: VideoWalk.quality(mk("none")), blur: VideoWalk.quality(mk("blur(4px)")), dark: VideoWalk.quality(mk("brightness(0.12)")) };
+  });
+  ok(qs.sharp > qs.blur * 2 && qs.sharp > qs.dark * 2, `clearest-frame score prefers a sharp frame over a blurry or dark one (${Math.round(qs.sharp)} vs ${Math.round(qs.blur)} / ${Math.round(qs.dark)})`);
+  // the phone's motion sensors: steps + compass shape the route between two dots
+  const pr = await ev(() => {
+    // walked 10 steps north then 10 steps east, from dot A to dot B (compass says so); A→B on the plan is up-and-right
+    const steps = [], compass = []; for (let k = 1; k <= 20; k++) { steps.push(1000 + k * 500); compass.push([1000 + k * 500, k <= 10 ? 0 : 90]); }
+    const pos = { A: { x: 100, y: 500 }, B: { x: 600, y: 0 } };
+    const r = VideoWalk.plan([{ pointId: "A", t: 1000 }, { pointId: "B", t: 11500 }], { start: 0, end: 12000 }, (id) => pos[id], 1, { steps, compass });
+    const at = (t) => r.frames.find((f) => f.kind === "trail" && Math.abs(f.t - t) < 1);
+    // standing still: steps stop between 5.5 s and 9.5 s on a straight stretch → no frames there
+    const st2 = []; for (let k = 1; k <= 8; k++) st2.push(k <= 4 ? 1000 + k * 1000 : 9500 + (k - 4) * 500);
+    const r2 = VideoWalk.plan([{ pointId: "A", t: 1000 }, { pointId: "B", t: 12000 }], { start: 0, end: 13000 }, (id) => pos[id], 1, { steps: st2, compass: [] });
+    const still = r2.frames.filter((f) => f.kind === "trail" && f.t > 5600 && f.t < 9400).length;
+    return { how: r.segs[0].how, corner: at(6000), still, how2: r2.segs[0].how };
+  });
+  ok(pr.how === "path" && Math.abs(pr.corner.x - 100) <= 30 && Math.abs(pr.corner.y - 0) <= 30, `compass + steps: the route bends where you turned (corner at ${pr.corner.x},${pr.corner.y} — a straight line would put it near 350,250)`);
+  ok(pr.how2 === "steps" && pr.still === 0, "steps: no frames while you stood still; spacing follows your steps");
+  const sd = await ev(async () => {
+    const M = VideoWalk.motion(); await M.start(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const push = (z) => window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x: 0, y: 0, z } }));
+    for (let k = 0; k < 6; k++) { for (let i = 0; i < 4; i++) push(13.5); await wait(40); for (let i = 0; i < 6; i++) push(8.6); await wait(330); }
+    M.stop(); return M.steps.length;
+  });
+  ok(sd === 6, `step counter: 6 simulated footsteps → ${sd} steps`);
   // a doorway dot passed twice (in, then back out): every pass is a checkpoint, nothing dropped
   const dd = await ev(() => {
     const pos = { D: { x: 0, y: 0 }, R: { x: 100, y: 0 }, E: { x: 0, y: 200 } };
-    const f = VideoWalk.plan([{ pointId: "D", t: 0 }, { pointId: "R", t: 10000 }, { pointId: "D", t: 20000 }, { pointId: "E", t: 30000 }], { start: 0, end: 30000 }, (id) => pos[id], 3);
+    const f = VideoWalk.plan([{ pointId: "D", t: 0 }, { pointId: "R", t: 10000 }, { pointId: "D", t: 20000 }, { pointId: "E", t: 30000 }], { start: 0, end: 30000 }, (id) => pos[id], 3).frames;
     return { dots: f.filter((x) => x.kind === "360").map((x) => x.pointId + "@" + x.t / 1000).join(), inRoom: f.filter((x) => x.t > 0 && x.t < 10000).length, firstPass: f.some((x) => x.kind === "trail" && x.t === 0 && x.pass === "D") };
   });
   ok(dd.dots === "R@10,D@20,E@30" && dd.inRoom >= 2 && dd.firstPass, "doorway dot passed in and back out: both passes used as checkpoints (walk-in frames kept, the door's 360 from the last pass)");
+  // timeline at a dot (sample sheet with 3 dates)
+  await p.goto(`${base}#/p/cedar/s/m201/v/m201-2026-11-17/m201-pt01`); await p.waitForSelector("#tlBtn"); await p.waitForTimeout(600);
+  ok((await p.textContent("#tlBtn")).includes("3"), "viewer has a Timeline button showing how many dates have a photo here (3)");
+  await tap("#tlBtn"); await p.waitForSelector(".tl-item"); await p.screenshot({ path: `${OUT}/vid-04-timeline.png` });
+  const tl = await p.$$eval(".tl-item", (els) => els.map((e) => e.textContent));
+  ok(tl.length === 3 && tl[0].includes("viewing") && /Sep/.test(tl[2]), "timeline lists every date at this dot, newest first, with photos");
+  await tap('.tl-item:nth-child(3)'); await p.waitForFunction(() => location.hash.includes("m201-2026-09-22"));
+  ok(true, "tapping a date jumps to that walk's photo at the same dot");
   // walk file round trip keeps the route frames
   await p.goto(`${sheetUrl}?w=${wid}&backup=1`); await p.waitForSelector("#bkGo"); await p.waitForTimeout(450);
   const [dl] = await Promise.all([p.waitForEvent("download"), tap("#bkGo")]);

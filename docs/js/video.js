@@ -7,21 +7,61 @@
 (function () {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  /** The moments to extract. taps: every dot tap of the walk, in any order (a dot can be passed more than once, e.g. a doorway
-      in and back out — every pass is a checkpoint). The dot's 360 photo comes from its last pass; earlier passes become route frames.
-      posOf(pointId) → {x,y}, every: seconds between route frames. */
-  function plan(taps, rec, posOf, every) {
+  /** The moments to extract → { frames, segs }.
+      taps: every dot tap of the walk (a dot can be passed more than once, e.g. a doorway in and back out — every pass is a
+      checkpoint); the dot's 360 photo comes from its last pass, earlier passes become route frames.
+      posOf(pointId) → {x,y}; every: seconds between route frames; motion: {steps:[ms], compass:[[ms,deg]]} from the phone.
+      Between two taps, route frames are placed by the steps you took (so standing still doesn't smear frames along the line)
+      and by the compass (so the path bends where you turned) — then fitted so the stretch starts and ends on the two dots. */
+  function plan(taps, rec, posOf, every, motion) {
     const T = taps.filter((t) => t.t >= rec.start - 10000 && t.t <= rec.end + 10000 && posOf(t.pointId)).sort((a, b) => a.t - b.t);
     const last = new Map(T.map((t) => [t.pointId, t]));
     const out = T.map((t) => (last.get(t.pointId) === t ? { kind: "360", pointId: t.pointId, t: t.t, ...posOf(t.pointId) } : { kind: "trail", t: t.t, ...posOf(t.pointId), pass: t.pointId }));
+    const steps = (motion && motion.steps) || [], compass = (motion && motion.compass) || [];
+    const segs = [];
     for (let i = 0; i < T.length - 1; i++) {
-      const a = T[i], b = T[i + 1], A = posOf(a.pointId), B = posOf(b.pointId);
+      const a = T[i], b = T[i + 1], sg = segment(a.t, b.t, posOf(a.pointId), posOf(b.pointId), steps, compass);
+      segs.push(sg);
+      let prev = a.t;
       for (let t = a.t + every * 1000; t < b.t - every * 500; t += every * 1000) {
-        const f = (t - a.t) / (b.t - a.t);
-        out.push({ kind: "trail", t, x: Math.round(A.x + (B.x - A.x) * f), y: Math.round(A.y + (B.y - A.y) * f) });
+        if (sg.useSteps && sg.stepsBetween(prev, t) === 0) continue; // didn't move since the last frame: skip
+        prev = t;
+        out.push({ kind: "trail", t, seg: i, ...sg.at(t) });
       }
     }
-    return out.sort((a, b) => a.t - b.t).map((f, i) => ({ ...f, seq: i }));
+    return { frames: out.sort((a, b) => a.t - b.t).map((f, i) => ({ ...f, seq: i })), segs };
+  }
+  const lowerCount = (arr, t) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= t) lo = m + 1; else hi = m; } return lo; };
+  function headingAt(compass, t) {
+    let lo = 0, hi = compass.length - 1, best = null;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (compass[m][0] < t) lo = m + 1; else hi = m - 1; }
+    for (const k of [lo - 1, lo]) { const c = compass[k]; if (c && Math.abs(c[0] - t) < 2500 && (!best || Math.abs(c[0] - t) < Math.abs(best[0] - t))) best = c; }
+    return best ? best[1] : null;
+  }
+  /** One stretch between two dot taps: where you were at time t. */
+  function segment(ta, tb, A, B, steps, compass) {
+    const st = steps.slice(lowerCount(steps, ta), lowerCount(steps, tb));
+    const useSteps = st.length >= 3;
+    let pts = null, how = useSteps ? "steps" : "time";
+    if (useSteps && compass.length) {
+      let x = 0, y = 0; pts = [[0, 0]];
+      for (const s of st) { const h = headingAt(compass, s); if (h == null) { pts = null; break; } x += Math.sin(h * Math.PI / 180); y -= Math.cos(h * Math.PI / 180); pts.push([x, y]); }
+      const R = Math.hypot(x, y), D = Math.hypot(B.x - A.x, B.y - A.y);
+      if (pts && R > 0.3 * st.length && D > 1) {
+        const rot = Math.atan2(B.x - A.x, -(B.y - A.y)) - Math.atan2(x, -y), k = D / R, cs = Math.cos(rot), sn = Math.sin(rot);
+        pts = pts.map(([px, py]) => [A.x + k * (px * cs - py * sn), A.y + k * (px * sn + py * cs)]);
+        how = "path";
+      } else pts = null; // walked around and back, or no usable compass: straight line, spaced by steps
+    }
+    return {
+      useSteps, how, steps: st.length, A, B,
+      stepsBetween: (t1, t2) => lowerCount(st, t2) - lowerCount(st, t1),
+      at(t) {
+        if (pts) { const n = lowerCount(st, t), p = pts[Math.min(n, pts.length - 1)]; return { x: Math.round(p[0]), y: Math.round(p[1]) }; }
+        const f = useSteps ? lowerCount(st, t) / st.length : (t - ta) / (tb - ta);
+        return { x: Math.round(A.x + (B.x - A.x) * f), y: Math.round(A.y + (B.y - A.y) * f) };
+      }
+    };
   }
 
   /** Open a video file → {video, dur, w, h, close()} or a clear error.
@@ -78,17 +118,52 @@
   const canvases = new Map();
   function canvas(w, h) { const k = w + "x" + h; if (!canvases.has(k)) { const c = document.createElement("canvas"); c.width = w; c.height = h; canvases.set(k, c); } return canvases.get(k); }
 
-  /** One frame at video time vt → {blob, previewBlob, w, h}. W: width of the viewing copy (2:1). */
-  async function grab(src, vt, W, PW) {
+  /** How usable a frame looks: sharpness (edge strength) × exposure. Blurry or dark frames score low. */
+  function quality(src) {
+    const c = canvas(240, 120), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(src, 0, 0, 240, 120);
+    const d = g.getImageData(0, 0, 240, 120).data, L = new Float32Array(240 * 120);
+    let sum = 0;
+    for (let i = 0; i < L.length; i++) { L[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11; sum += L[i]; }
+    let e = 0, n = 0;
+    for (let y = 24; y < 96; y++) for (let x = 1; x < 239; x++) { const i = y * 240 + x; const lap = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - 240] - L[i + 240]; e += lap * lap; n++; }
+    const mean = sum / L.length, expo = mean < 25 ? 0.15 : mean > 235 ? 0.3 : 1 - Math.abs(mean - 120) / 240;
+    return (e / n) * expo;
+  }
+  /** Tiny thumbnail signature — to tell "camera didn't move" (nearly identical frames). */
+  function signature(src) {
+    const c = canvas(64, 32), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(src, 0, 0, 64, 32);
+    const d = g.getImageData(0, 0, 64, 32).data, out = new Uint8Array(64 * 32);
+    for (let i = 0; i < out.length; i++) out[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+    return out;
+  }
+  /** Average brightness difference (0–255) between two signatures. Standing still ≈ 0–4; walking a few steps ≫ that. */
+  function change(a, b) { if (!a || !b) return 255; let t = 0; for (let i = 0; i < a.length; i++) t += Math.abs(a[i] - b[i]); return t / a.length; }
+
+  /** One frame at video time vt → {blob, previewBlob, w, h, prof, sig, vt}. W: width of the viewing copy (2:1).
+      pick: also look at the neighbouring video frames and keep the sharpest, best-exposed one. */
+  async function grab(src, vt, W, PW, pick) {
     const v = src.video;
-    await seek(v, clamp(vt, 0, Math.max(0, src.dur - 0.04)));
+    vt = clamp(vt, 0, Math.max(0, src.dur - 0.04));
+    if (pick) {
+      const step = 1 / 30; let best = vt, bq = -1;
+      for (const o of [0, -step, step]) {
+        const t = clamp(vt + o, 0, Math.max(0, src.dur - 0.04));
+        await seek(v, t); await nextFrame(v);
+        const q = quality(v) * (o === 0 ? 1.05 : 1); // small preference for the exact moment
+        if (q > bq) { bq = q; best = t; }
+      }
+      vt = best;
+    }
+    await seek(v, vt);
     await nextFrame(v);
     W = Math.min(W, src.w); const H = Math.round(W / 2);
     const c = canvas(W, H); c.getContext("2d").drawImage(v, 0, 0, W, H);
     const blob = await toBlob(c, 0.85);
     const p = canvas(PW, PW / 2); p.getContext("2d").drawImage(c, 0, 0, PW, PW / 2);
     const previewBlob = await toBlob(p, 0.8);
-    return { blob, previewBlob, w: W, h: H, prof: profile(c) };
+    return { blob, previewBlob, w: W, h: H, prof: profile(c), sig: signature(c), vt };
   }
 
   // ---------- which way does the picture face? ----------
@@ -144,5 +219,39 @@
   /** Show the frame at video time vt in the (on-screen) video element. */
   async function show(src, vt) { await seek(src.video, clamp(vt, 0, Math.max(0, src.dur - 0.04))); await nextFrame(src.video); }
 
-  window.VideoWalk = { plan, open, grab, peek, show, videoTime, profile, rotation, facing };
+  // ---------- the phone's motion sensors during a video walk ----------
+  /** Step counter (from the accelerometer) + compass samples. start() must be called from a tap (iPhone asks permission). */
+  function motion(seed) {
+    let f = 9.81, up = false, lastStep = 0, lastC = 0;
+    const M = { on: false, steps: ((seed && seed.steps) || []).slice(), compass: ((seed && seed.compass) || []).slice(), onStep: null };
+    const m = (e) => {
+      const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+      f = f * 0.75 + Math.hypot(a.x, a.y, a.z) * 0.25; // smoothed total acceleration (≈ 9.8 standing still)
+      const now = Date.now();
+      if (!up && f > 10.7 && now - lastStep > 280) up = true;        // foot strike: a bump above gravity…
+      else if (up && f < 9.9) { up = false; lastStep = now; M.steps.push(now); if (M.onStep) M.onStep(M.steps.length); } // …and back down = 1 step
+    };
+    const o = (e) => {
+      const now = Date.now(); if (now - lastC < 400) return;
+      let h = e.webkitCompassHeading; if ((h == null || isNaN(h)) && e.absolute && e.alpha != null) h = 360 - e.alpha;
+      if (h == null || isNaN(h)) return;
+      lastC = now; M.compass.push([now, Math.round(h)]);
+    };
+    M.start = () => {
+      const asks = [];
+      try {
+        if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") asks.push(DeviceMotionEvent.requestPermission());
+        if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") asks.push(DeviceOrientationEvent.requestPermission());
+      } catch (e) {}
+      return Promise.all(asks.map((p) => p.catch(() => "denied"))).then((r) => {
+        if (r.length && r[0] !== "granted") return false;
+        if (!M.on) { addEventListener("devicemotion", m); addEventListener("deviceorientation", o); addEventListener("deviceorientationabsolute", o); M.on = true; }
+        return true;
+      });
+    };
+    M.stop = () => { removeEventListener("devicemotion", m); removeEventListener("deviceorientation", o); removeEventListener("deviceorientationabsolute", o); M.on = false; };
+    return M;
+  }
+
+  window.VideoWalk = { motion, plan, open, grab, peek, show, videoTime, profile, rotation, facing, quality, signature, change };
 })();
