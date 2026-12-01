@@ -521,3 +521,6 @@ code { font-family: var(--font-mono); font-size: 12.5px; background: var(--surfa
 .vi-peek .vi-video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
 .vi-tap { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
 .vi-tap[hidden] { display: none; }
+/* "looking forward" crop of the 360 frame: middle half of the width (≈180°), middle band of the height */
+.vi-peek.crop { aspect-ratio: 5 / 3; }
+.vi-peek.crop .vi-video { position: absolute; width: 200%; height: auto; max-width: none; left: -50%; top: 50%; transform: translateY(-50%); object-fit: fill; }

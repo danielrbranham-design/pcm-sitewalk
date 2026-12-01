@@ -79,8 +79,16 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   await p.screenshot({ path: `${OUT}/vid-03-viewer.png` });
   const title = await p.textContent(".v-title .t1");
   ok(title.includes("L1-01 → L1-02") && /^2 \/ \d+/.test((await p.textContent(".count")).trim()), `between-dots frame: “${title.trim()}”, frame 2 of the walk`);
-  await tap("#next"); await p.waitForTimeout(500);
+  const deg = async () => +(/(\d+)°/.exec(await p.textContent("#hdg span")) || [0, -1])[1];
+  const fwd = Math.round((Math.atan2(500, -300) * 180 / Math.PI + 360) % 360); // L1-01 → L1-02 on the plan
+  await p.waitForTimeout(800);
+  const box = await (await p.$("#panoHost")).boundingBox();
+  await p.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.4); await p.mouse.down(); await p.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.4, { steps: 12 }); await p.mouse.up();
+  await p.waitForTimeout(600); const turned = await deg();
+  await tap("#next"); await p.waitForTimeout(900);
   ok(p.url().includes("/t~") && !p.url().includes(trailId), "› steps forward to the next frame");
+  const after = await deg(); const diff = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+  ok(diff(turned, fwd) > 20 && diff(after, fwd) <= 3, `after looking around (${turned}°), › faces the walking direction again (${after}°, route heads ${fwd}°)`);
   await tap("#prev"); await p.waitForTimeout(300); await tap("#prev"); await p.waitForTimeout(500);
   ok(p.url().endsWith(`/v/${wid}/v0`), "‹ steps back onto the L1-01 dot photo");
   // a doorway dot passed twice (in, then back out): every pass is a checkpoint, nothing dropped

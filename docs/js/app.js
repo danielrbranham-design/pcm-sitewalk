@@ -851,18 +851,18 @@
       const speed = scale > 1.4 ? `timelapse — each second of video covers about ${scale.toFixed(scale < 10 ? 1 : 0)} s of walking` : "normal speed";
       const warn = scale < 0.85 ? `<div class="notice" style="margin-bottom:10px">The video (${mmss(src.dur)}) is longer than the recorded walk (${mmss(real)}). The camera was probably started before you tapped “Camera is recording”, or stopped after you ended the walk. Use the nudge buttons to line up the first dot.</div>` : "";
       box.innerHTML = `${warn}<div class="card" style="padding:16px">
-          <b>Line it up</b>
-          <p class="card-meta" style="margin:4px 0 10px">Video ${mmss(src.dur)} · walk ${mmss(real)} · ${speed}. This should show the spot where you tapped <b id="vLbl"></b>:</p>
-          <div class="vi-peek" id="vPeek"><span class="vi-load" id="vLoad">Loading frame…</span></div>
-          <div class="chips vi-dots">${taps.map((t, k) => `<button class="chip" data-k="${k}" aria-pressed="${k === 0}">${esc(label(t.pointId))}</button>`).join("")}</div>
-          <div class="vi-nudge"><button class="btn sm" data-n="-5">−5 s</button><button class="btn sm" data-n="-1">−1 s</button><span id="vOff">on time</span><button class="btn sm" data-n="1">+1 s</button><button class="btn sm" data-n="5">+5 s</button></div>
-          <p class="card-meta" style="margin-top:6px">If it shows a spot you hadn't reached yet, tap −. If you'd already walked past it, tap +. Most walks need no nudge.</p>
-        </div>
-        <div class="card" style="padding:16px;margin-top:12px">
           <label class="field"><span>Photos between dots</span><select id="vEvery"><option value="2">Every 2 seconds of walking</option><option value="3" selected>Every 3 seconds of walking</option><option value="5">Every 5 seconds of walking</option><option value="0">None — dot photos only</option></select></label>
           <p class="card-meta" id="vEst"></p>
           <button class="btn primary big-btn" id="vGo">${I.check} Make the photos</button>
-          <p class="card-meta" style="margin-top:8px">Keep this screen open while it works.</p></div>`;
+          <p class="card-meta" style="margin-top:8px">Keep this screen open while it works. Video ${mmss(src.dur)} · walk ${mmss(real)} · ${speed}.</p></div>
+        <div class="card" style="padding:16px;margin-top:12px">
+          <b>Optional: check the timing</b>
+          <p class="card-meta" style="margin:4px 0 10px">Most walks need no change. Looking forward from where you tapped <b id="vLbl"></b>:</p>
+          <div class="vi-peek crop" id="vPeek"><span class="vi-load" id="vLoad">Loading frame…</span></div>
+          <div class="chips vi-dots">${taps.map((t, k) => `<button class="chip" data-k="${k}" aria-pressed="${k === 0}">${esc(label(t.pointId))}</button>`).join("")}</div>
+          <div class="vi-nudge"><button class="btn sm" data-n="-5">−5 s</button><button class="btn sm" data-n="-1">−1 s</button><span id="vOff">on time</span><button class="btn sm" data-n="1">+1 s</button><button class="btn sm" data-n="5">+5 s</button></div>
+          <p class="card-meta" style="margin-top:6px">If it shows a spot you hadn't reached yet, tap −. If you'd already walked past it, tap +.</p>
+        </div>`;
       const load = box.querySelector("#vLoad");
       box.querySelector("#vPeek").prepend(src.video); // the video itself is the preview (iPhone only reads videos that are on screen)
       const est = () => {
@@ -1318,7 +1318,7 @@
     const mv = new PlanView(mm, {
       width: sheet.w, height: sheet.h, srcs: [sheet.srcs[0]], interactive: false, cluster: false, pad: 8, coneR: 44, labels: false,
       initial: (v) => v.centerOn(point.x, point.y, Math.max(v.fitScale(), sheet.pxPerMeter ? (mm.clientWidth / 132) * 0.32 * 70 / sheet.pxPerMeter : (mm.clientWidth / 132) * Math.max(0.08, 260 / Math.max(sheet.w, sheet.h) * 4))),
-      onPin: (p) => { const key = p.trail ? "t~" + p.id : p.id; if (key !== pointId && (p.trail || ctx.has(walk.id, p.id))) { memory.savedHeading = { heading: heading(), hfov: pano.hfov }; go(`${ctx.base}/v/${walk.id}/${key}`, true); } }
+      onPin: (p) => { const key = p.trail ? "t~" + p.id : p.id; if (key !== pointId && (p.trail || ctx.has(walk.id, p.id))) { const k = frames ? frames.findIndex((f) => f.key === key) : -1; memory.savedHeading = { heading: k >= 0 ? frameBearing(k) : heading(), hfov: pano.hfov }; go(`${ctx.base}/v/${walk.id}/${key}`, true); } }
     });
     mv.setTrail(trail.map((t) => ({ id: t.id, x: t.x, y: t.y, on: "t~" + t.id === pointId })));
     mm.insertBefore(mv.el, mm.firstChild);
@@ -1347,7 +1347,8 @@
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    const step = (d) => { const p = seq[i + d]; if (!p) return; memory.savedHeading = { heading: heading(), hfov: pano.hfov }; go(`${ctx.base}/v/${walk.id}/${p.id}`, true); };
+    // video walks: each step faces the way you were walking (like walking forward); dot walks keep your view direction
+    const step = (d) => { const p = seq[i + d]; if (!p) return; memory.savedHeading = { heading: frames ? frameBearing(i + d) : heading(), hfov: pano.hfov }; go(`${ctx.base}/v/${walk.id}/${p.id}`, true); };
     document.getElementById("prev").onclick = () => step(-1);
     document.getElementById("next").onclick = () => step(1);
     const onKey = (e) => { if (e.key === "ArrowLeft" && e.shiftKey) step(-1); if (e.key === "ArrowRight" && e.shiftKey) step(1); if (e.key === "Escape") go(`${ctx.base}?w=${walk.id}`); };
