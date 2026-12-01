@@ -14,7 +14,6 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 3. **Insta360 SDK** (optional, long lead): apply at insta360.com/sdk. A native iPhone app wrapping this one could start and stop the camera and pull files with no Insta360 app. That's weeks of work, and only worth deciding once approved.
 
 ## Ideas on the table (not built)
-- **Voice commands to the X4:** the X4's own voice control understands "start recording", "stop recording", "take a photo" and "mark that", within about 4 ft, with the camera on its shooting screen. The app could *say* them on Start walk / I'm done / I'm at. Next step: a "Test camera voice" button in Settings to see if the X4 obeys the phone's voice. If not, play clips of Daniel's own voice.
 - **Video drop-in:** export the video into the job's OneDrive folder, and the app finds it and offers "Make the photos?" from any device.
 - **Raw-file test:** read the X4's raw `.insv` straight off the memory card and stitch it in the app (no Insta360 software). Needs one sample raw file from Daniel to judge seam quality.
 - **Full visual polish pass:** fewer accent colors, a tighter type scale, calmer cards, drawing fills the screen, an app icon. Styling only; try it on the test copy first.
@@ -22,6 +21,8 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 
 ## Decided against (don't re-propose)
 - QR codes on the phone screen to match photos (Daniel prefers order-based).
+- Speaking voice commands to the X4 (unreliable on a noisy jobsite).
+- Controlling the X4 from the web app over Wi-Fi/Bluetooth (impossible in Safari; only a native app with the Insta360 SDK can).
 - iPhone panorama mode.
 - A separate "superintendent mode", checklists, PM reports, office-imports-for-supers hand-off.
 - Keeping originals by default (viewing copies only; originals are an opt-in setting).
