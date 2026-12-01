@@ -69,6 +69,12 @@
       if (comingBack) history.replaceState(null, "", location.pathname + (resume && resume.hash ? resume.hash : "#/"));
       return resume;
     },
+    /** Quick check without loading Microsoft's sign-in library: has this phone signed in before (and not signed out)? */
+    signedInHint() {
+      if (window.__msTest) return true;
+      if (!this.available() || !this.configured()) return false;
+      try { return Object.keys(localStorage).some((k) => k.includes("login.windows.net") || k.includes("login.microsoftonline.com")); } catch (e) { return false; }
+    },
     async user() {
       if (window.__msTest) return { username: window.__msTest.user || "test.user@pcm.example", name: window.__msTest.name || "" };
       if (!this.configured() || !this.available()) return null;
