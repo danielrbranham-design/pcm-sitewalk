@@ -47,38 +47,34 @@
   const put = (store, v) => tx([store], "readwrite", (t) => req(t.objectStore(store).put(v)));
   const del = (store, key) => tx([store], "readwrite", (t) => req(t.objectStore(store).delete(key)));
 
-  // where a synced file is served from: claude.ai artifact assets ("asset:<id>") or the Cloudflare API
-  function remoteUrl(k) { return !k ? null : k.startsWith("asset:") ? "/_blob/" + k.slice(6) : "api/file/" + k; }
-  function blobUrl(key, blob, remoteKey) {
-    if (blob) {
-      const k = key + ":" + blob.size;
-      if (!urlCache.has(k)) urlCache.set(k, URL.createObjectURL(blob));
-      return urlCache.get(k);
-    }
-    return remoteUrl(remoteKey);
+  function blobUrl(key, blob) {
+    if (!blob) return null;
+    const k = key + ":" + blob.size;
+    if (!urlCache.has(k)) urlCache.set(k, URL.createObjectURL(blob));
+    return urlCache.get(k);
   }
 
   // ---------- normalizers ----------
   function nSheet(s) {
     if (s.sample) return s;
-    const md = blobUrl("md-" + s.id, s.planMdBlob, s.remote && s.remote.planMd);
-    const full = blobUrl("plan-" + s.id, s.planBlob, s.remote && s.remote.plan);
+    const md = blobUrl("md-" + s.id, s.planMdBlob);
+    const full = blobUrl("plan-" + s.id, s.planBlob);
     return { id: s.id, projectId: s.projectId, number: s.number, name: s.name, prefix: s.prefix || "P", w: s.w, h: s.h,
       points: s.points || [], heading: s.heading || { mode: "travel", offset: 0 }, srcs: [md || full, full || md], mdWidth: s.mdW || 2400,
-      thumbUrl: blobUrl("thumb-" + s.id, s.thumbBlob, s.remote && s.remote.thumb), pxPerMeter: null, sample: false, updatedAt: s.updatedAt };
+      thumbUrl: blobUrl("thumb-" + s.id, s.thumbBlob), pxPerMeter: null, sample: false, updatedAt: s.updatedAt };
   }
   function nShot(s) {
     if (s.sample) return s;
     return { id: s.id, walkId: s.walkId, pointId: s.pointId, takenAt: s.takenAt, name: s.name, align: s.align == null ? null : s.align, kind: s.kind || "360", w: s.w, h: s.h,
       x: s.x, y: s.y, seq: s.seq, src: s.src, // video walks: trail frames have a plan position instead of a dot
-      hasOriginal: !!(s.originalBlob || (s.remote && s.remote.orig)), originalName: s.originalName, originalSize: s.originalSize,
-      originalUrl: blobUrl("orig-" + s.id, s.originalBlob, s.remote && s.remote.orig),
-      url: blobUrl("shot-" + s.id, s.blob, s.remote && s.remote.full), previewUrl: blobUrl("prev-" + s.id, s.previewBlob, s.remote && s.remote.prev), sample: false };
+      hasOriginal: !!s.originalBlob, originalName: s.originalName, originalSize: s.originalSize,
+      originalUrl: blobUrl("orig-" + s.id, s.originalBlob),
+      url: blobUrl("shot-" + s.id, s.blob), previewUrl: blobUrl("prev-" + s.id, s.previewBlob), sample: false };
   }
   const live = (x) => x && !x.deleted;
 
   const Store = {
-    uid, remoteUrl,
+    uid,
     /** Full-size originals are OFF unless turned on in About (viewing copies only by default). */
     keepOriginals() { try { return localStorage.getItem("sw-keep-originals") === "1"; } catch (e) { return false; } },
     /** Finished walks upload to the job's OneDrive folder by themselves (on unless turned off in About). */
@@ -98,12 +94,6 @@
           takenAt: ms(s.takenAt), align: null, kind: "360", sample: true }))]))
       };
       try { await db(); this.ok = true; } catch (e) { this.ok = false; this.error = e.message; }
-    },
-    sampleFiles() {
-      const out = [];
-      for (const s of SAMPLE.sheets) out.push(s.plan, s.planMd, s.thumb);
-      for (const list of SAMPLE.shots.values()) for (const s of list) out.push(s.previewUrl);
-      return out;
     },
     samplePanos(projectId) {
       const sheets = new Set(SAMPLE.sheets.filter((s) => !projectId || s.projectId === projectId).map((s) => s.id));
@@ -152,13 +142,13 @@
     async rawShots(walkId) { return (await all("shots", "walk", walkId)).filter(live); },
 
     // ---------- writes ----------
-    async saveProject(p) { const rec = { ...p, sample: undefined, updatedAt: now() }; await put("projects", rec); await Sync.enqueue("project", rec.id); return rec; },
-    async saveSheet(rec) { rec = { ...rec, updatedAt: now() }; delete rec.sample; await put("sheets", rec); await Sync.enqueue("sheet", rec.id); return rec; },
+    async saveProject(p) { const rec = { ...p, sample: undefined, updatedAt: now() }; await put("projects", rec); return rec; },
+    async saveSheet(rec) { rec = { ...rec, updatedAt: now() }; delete rec.sample; await put("sheets", rec); return rec; },
     async updateSheet(id, patch) { const r = await get("sheets", id); if (!r) throw new Error("Sheet not found"); return this.saveSheet({ ...r, ...patch }); },
     async saveWalk(w, quiet) {
       const rec = { ...w, updatedAt: now() }; delete rec.sample;
       await put("walks", rec);
-      await Sync.enqueue("walk", rec.id);
+     
       return rec;
     },
     async saveShot(s) { const rec = { ...s, updatedAt: now() }; await put("shots", rec); return rec; },
@@ -208,7 +198,7 @@
       const shots = await this.rawShots(id);
       await tx(["shots"], "readwrite", (t) => shots.forEach((s) => t.objectStore("shots").delete(s.id)));
       await put("walks", { id, sheetId: w.sheetId, deleted: true, updatedAt: now() });
-      await Sync.enqueue("walk", id);
+     
     },
     /** edited: the person deleted this sheet (shared to the team setup); false when a whole project is removed from the phone */
     async deleteSheet(id, edited) {
@@ -216,12 +206,12 @@
       for (const w of ws) await this.deleteWalk(w.id);
       const r = await get("sheets", id);
       await put("sheets", { id, projectId: r && r.projectId, deleted: true, updatedAt: now(), ...(edited ? { editedAt: now() } : {}) });
-      await Sync.enqueue("sheet", id);
+     
     },
     async deleteProject(id) {
       for (const s of await all("sheets", "project", id)) await this.deleteSheet(s.id);
       await put("projects", { id, deleted: true, updatedAt: now() });
-      await Sync.enqueue("project", id);
+     
     },
     async clearAll() {
       await tx(["projects", "sheets", "walks", "shots", "outbox", "kv"], "readwrite", (t) => { for (const n of ["projects", "sheets", "walks", "shots", "outbox", "kv"]) t.objectStore(n).clear(); });

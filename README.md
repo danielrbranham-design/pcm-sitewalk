@@ -2,7 +2,7 @@
 
 360° photos at **fixed, numbered capture points** on our mechanical drawings, built for documenting work before it gets covered up. Branded for **Paulson-Cheek Mechanical**. The camera is an **Insta360 X4**. It's a web app (PWA): no native app, no camera SDK, no accounts required.
 
-> Sample projects in the app are fictional demo data. Your own projects are real data, stored on the phone and, if you set up team sync, on your company's Cloudflare account.
+> Sample jobs in the app are fictional demo data. Your own jobs are real data, kept on the phone and saved to each job's OneDrive folder.
 
 ## How it works in the field
 
@@ -26,7 +26,7 @@
 When starting a walk, choose **iPhone photos** instead of **360 camera**. At each point the big button opens the phone's rear camera. Each photo is saved to that point instantly: no Insta360 app, no export, no import, no time matching.
 - Take as many photos per point as you want (ceiling, wall, a close-up), delete any from the thumbnails, then tap **Next**.
 - Photos are stored upright at up to 2560 px on the long side, plus a 640 px preview.
-- In the viewer, a point with phone photos opens a pinch-to-zoom gallery. Compare, walk files and team sync all include phone photos.
+- In the viewer, a point with phone photos opens a pinch-to-zoom gallery. Compare and walk files include phone photos.
 - **360 walks** also have an **"Add a phone photo here"** button for close-ups. These don't add a tap, so time matching for the 360 photos isn't affected. When the 360s are imported, the phone photos are kept, and the 360 view gets a **Photos** button.
 - Trade-off: you only see what you pointed the phone at. For full above-ceiling coverage, the 360 camera is still better.
 
@@ -93,13 +93,10 @@ Tested with a generated video whose color encodes time: every dot frame came fro
 8. **Saving one original.** The viewer has **Save full-size original** for any single photo.
 9. **Large files.** Walk files are written and read in pieces, so a ~1 GB file with originals isn't loaded into memory all at once (a 300 MB entry was tested).
 
-When team sync or the claude.ai online storage is on, walks are already saved online, so the warnings don't show. Backing up is still available from ⋯.
-- **Cloudflare sync:** originals upload too.
-- **claude.ai link:** originals up to 20 MB (JPEG/PNG) upload. Larger ones stay on the phone and in walk files. On the claude.ai link, **Save walk file** uses the app's own save dialog.
 
 ### Direct upload to OneDrive (Microsoft sign-in)
 
-On the hosted app (its own https link, not the claude.ai preview), the backup dialog's main button is **Upload to OneDrive**:
+On the hosted app, the save dialog's main button is **Upload to OneDrive**:
 - **First time:** sign in with your work Microsoft account.
 - **Every time after:** one tap uploads the walk file. Big files go up in 10 MB pieces with a progress bar, and failed pieces retry automatically.
 - **Where it goes:** the project's **job folder › SiteWalk 360**. Every job's walks land in its own job file.
@@ -166,23 +163,14 @@ These are delegated permissions, so the app acts as the signed-in person and can
   - A whole-walk alignment is remembered as the sheet's default for future walks.
   - Compare links views by plan heading, so walks with different camera orientations still line up.
 - **Sample projects are read-only**, but you can run real walks on sample sheets to try the field flow.
-- **Team sync is optional and auto-detected.** If `/api/health` answers, sync turns on. Otherwise the app is 100% local, which is the case on GitHub Pages, the claude.ai preview and local servers.
 
 ## Where data is saved
 
-| How the app is opened | Where your projects live |
-|---|---|
-| claude.ai link (the preview) | **Online, with the app.** The page's built-in claude.ai storage holds records (`db`) and photos and drawings (`assets`). Projects come back after the app is closed and show on any phone that opens the link signed in. Read/write needs **Contributor** or **Editor** access; Viewers and outside visitors see no job data. |
-| GitHub Pages / any static host | On the phone only (IndexedDB). Use walk files to share. |
-| Cloudflare Pages with the sync Function | On the phone, synced to your R2 bucket (see below). |
+- **On the phone** (IndexedDB) while you work. A walk in progress is saved as you go and survives the app closing.
+- **In the job's OneDrive/Teams folder**, which is the official record. Each finished walk saves there by itself when you're signed in to Microsoft. The team setup (drawings and capture points) lives in `SiteWalk 360/_setup/`.
+- **The cloud light** in the header shows anything that's only on this phone so far.
 
-In every mode, changes queue on the phone first and upload in the background, and a walk in progress is saved as you go.
-
-## Sharing walks
-
-- **Export walk file** (⋯ menu on a sheet): one `.zip` containing `walk.json` (project, sheet, points, taps, alignment), the drawing and the photos. On iPhone it opens the share sheet (AirDrop, Mail, Files).
-- **Open a walk file** (menu): imports it, creating the project and sheet if they're missing, or adding the walk to the existing sheet. It's a standard zip that any unzip tool can open.
-- **Team sync (optional):** see below.
+**Walk files:** a walk is one `.zip` with `walk.json` (job, drawing, capture points, taps, alignment), the drawing and the photos. It's a standard zip any unzip tool opens. **Open a walk file** (menu) restores it on any phone.
 
 ## Test copy
 
@@ -202,55 +190,12 @@ A second copy of the app runs at `https://danielrbranham-design.github.io/pcm-si
 
 ## Deploy
 
-### Option A: GitHub Pages (local-only mode, free)
+GitHub Pages, free:
+1. Repo **Settings → Pages → Deploy from a branch → `main` / `/docs` → Save**.
+2. Open `https://<account>.github.io/pcm-sitewalk/` on the iPhone in Safari, then **Share → Add to Home Screen**.
+3. Pushing to `main` updates everyone; the app picks up the new version the next time it opens.
 
-1. Create an empty repo on github.com and push: `git remote add origin https://github.com/<you>/pcm-sitewalk.git && git push -u origin main`.
-2. Repo **Settings → Pages → Deploy from a branch → `main` / `/docs` → Save**.
-3. About a minute later, open `https://<you>.github.io/pcm-sitewalk/` on the iPhone in Safari and tap **Share → Add to Home Screen**.
-
-### Option B: Cloudflare Pages + team sync (recommended for real use)
-
-This adds shared storage so everyone sees every walk, with company-email sign-in. Menu names in Cloudflare's dashboard change from time to time; the steps below were current when written.
-
-1. **Account:** sign up at dash.cloudflare.com (free). R2 asks for a payment method even when usage stays inside the free tier.
-2. **Storage:** **R2 Object Storage → Create bucket**, named `pcm-sitewalk`. Use the default location and Standard storage.
-3. **Site:** **Workers & Pages → Create → Pages → Connect to Git**, then pick this repo.
-   - Framework preset: **None**
-   - Build command: *(blank)*
-   - Build output directory: **`docs`**
-   - Root directory: *(blank)*
-
-   Save and deploy. The `functions/` folder (the sync API) is picked up automatically.
-4. **Connect storage to the site:** Pages project → **Settings → Bindings → Add → R2 bucket**, with variable name **`BUCKET`** and bucket `pcm-sitewalk`.
-5. **Require sign-in:** Pages project → **Settings → Variables and Secrets → Add**: `REQUIRE_ACCESS` = `1`.
-6. **Redeploy:** go to **Deployments → ⋯ → Retry deployment** so the binding takes effect.
-7. **Company-only sign-in (Cloudflare Access):**
-   1. Open **Zero Trust**, pick a team name and choose the **Free** plan (up to 50 users).
-   2. Go to **Access → Applications → Add an application → Self-hosted**.
-   3. Domain: `<your-project>.pages.dev`.
-   4. Policy: **Allow**, Include **Emails ending in** `@<your company domain>`.
-   5. Login method: **One-time PIN** (an emailed code; nothing to set up).
-8. **Check it:** open the site, sign in with your work email, then go to **About**. It should say **Synced** and show your email. Optional: add a custom domain in Pages → Custom domains, and add that domain to the Access application too.
-
-**How sync behaves:**
-- Changes queue on the phone and upload in the background. They resume after signal loss, retrying with backoff every time the phone comes back online.
-- Other phones pull updates when the app opens and every 5 minutes.
-- A walk in progress is never overwritten by a pull.
-- Conflicts resolve last-write-wins per project, sheet or walk.
-
-### Monthly cost estimate
-
-Assumptions: 5 active projects, about 3 floors each, ~30 points per floor, weekly walks. That's ~450 photos a week at about 2.5 MB each (full + preview), roughly 1.1 GB/week or ~58 GB after a year.
-
-| Item | Pricing (checked Nov 2026) | Estimate |
-|---|---|---|
-| R2 storage | $0.015/GB-month, first 10 GB free; no download (egress) fees | ~$0 for the first ~2 months, ~$0.70/mo by month 12, ~$1.60/mo by year 2 if nothing is deleted |
-| R2 uploads/reads | Class A $4.50/M (1M free), Class B $0.36/M (10M free) | ~4–5k uploads/month, so **$0** |
-| Pages + Functions | Static files free; Functions use the Workers free plan (100k requests/day) | **$0** |
-| Cloudflare Access | Free plan up to 50 users; $7/user/month above that | **$0** up to 50 people |
-| **Total** | | **About $0–2 per month** |
-
-The real costs are someone's time to set it up (about 30–60 minutes following the steps above) and an owner to keep it running.
+Microsoft sign-in setup (Entra app registration, redirect URIs) is described under *Saving straight to OneDrive* above.
 
 ## Testing (what was run)
 
@@ -259,18 +204,15 @@ Run from `tools/` (needs Python 3 with Pillow, Node 18+ and Playwright):
 ```bash
 python3 make_testset.py                       # synthetic X4-style photos + tap log
 node test_match.js                            # 22 unit checks: EXIF, matching, zip
-node devserver.mjs 8771 --no-api &            # local-only server
-node e2e.js http://localhost:8771/ <outdir> 390 844     # phone
-node e2e.js http://localhost:8771/ <outdir> 1440 900    # desktop
-node devserver.mjs 8772 &                     # server running the real sync Function + in-memory R2
-node e2e_sync.js http://localhost:8772/ <outdir>
-node e2e_photo.js http://localhost:8771/ <outdir> 390 844   # iPhone photo mode (also 1440 900)
-node e2e_artifact.js http://localhost:8771/ <outdir>        # claude.ai storage: survives closing the app
-node e2e_backup.js http://localhost:8771/ <outdir>          # originals + OneDrive backup workflow (24 checks)
-node test_zipblob.js                                        # walk files with 300 MB entries
-node e2e_onedrive.js http://localhost:8771/ <outdir>        # OneDrive upload, auto-upload + job folder vs a fake Microsoft Graph (40 checks)
-node e2e_team.js http://localhost:8771/ <outdir>            # two/three people sharing one job setup (31 checks)
-node e2e_video.js http://localhost:8771/ <outdir>           # 360 video walks: line-up, frames, still/clearest, steps+compass, viewer, timeline, walk file (39 checks)
+node test_zipblob.js                          # walk files with 300 MB entries
+node devserver.mjs 8771 &                     # serves docs/ like GitHub Pages (blank Microsoft IDs; --real-ms keeps them)
+node smoke.js http://localhost:8771/ <outdir>               # click through every screen; ANY error or missing file fails
+node e2e.js http://localhost:8771/ <outdir> 390 844     # phone (also 1440 900 desktop)
+node e2e_photo.js http://localhost:8771/ <outdir> 390 844   # iPhone photo mode
+node e2e_backup.js http://localhost:8771/ <outdir>          # saving walks, originals, the cloud light
+node e2e_onedrive.js http://localhost:8771/ <outdir>        # OneDrive save, auto-save + job folder vs a fake Microsoft Graph
+node e2e_team.js http://localhost:8771/ <outdir>            # two/three people sharing one job setup
+node e2e_video.js http://localhost:8771/ <outdir>           # 360 video walks, steps+compass, viewer, timeline, settings
 ```
 
 **Results (headless Chromium):**
@@ -321,19 +263,18 @@ node e2e_video.js http://localhost:8771/ <outdir>           # 360 video walks: l
   - the share sheet for walk files
   - pinch and drag feel
 - **A real Microsoft 365 tenant.** Sign-in, search, eTag behavior and Range reads of SharePoint download links are written to Microsoft's documented API but were only tested against a fake. If a tenant's download links refuse Range requests, viewing a team walk downloads the whole file instead (up to 400 MB; bigger ones say to use "Open a walk file").
-- **A real Cloudflare deployment.** The Function was tested with an R2 mock using the same API, not on Cloudflare itself, and Access login wasn't tested.
-  - The Function trusts the `Cf-Access-Authenticated-User-Email` header that Access adds. For stricter security, also verify the `Cf-Access-Jwt-Assertion` token.
 
 ## Repo layout
 
-- `docs/` is the whole static site (GitHub Pages / Cloudflare Pages output):
-  - `js/app.js`: screens
-  - `planview.js`: drawing pan/zoom/points
+- `docs/` is the whole static site (GitHub Pages):
+  - `js/app.js`: screens and router
+  - `planview.js`: drawing pan/zoom/capture points
   - `pano.js`: 360 viewer wrapper
-  - `store.js`: IndexedDB plus sample data
-  - `sync.js`: optional team sync
+  - `store.js`: on-phone storage plus sample data
+  - `ms.js`: Microsoft sign-in and OneDrive
+  - `shared.js`: team job setup in the job folder
+  - `video.js`: video walks
   - `imageio.js`: photo and drawing import
   - `exif.js`, `match.js`, `zip.js`: pure modules, unit-tested in Node
-- `functions/api/[[path]].js` is the optional Cloudflare Pages Function (R2-backed sync API).
-- `tools/` holds the sample-data generators (`scene.py`, `plan.py`, `render360.py`, `build.py`), the test set generator, unit, E2E and sync tests, and `devserver.mjs`.
-- Vendored libraries: Pannellum 2.5.6 (MIT) and PDF.js 3.11 (Apache-2.0). Nothing loads from a CDN.
+- `tools/` holds the sample-data generators, the test set, the tests, `devserver.mjs` and `publish_test.sh` (the test copy).
+- Vendored libraries: Pannellum 2.5.6 (MIT), PDF.js 3.11 (Apache-2.0) and MSAL 2.39 (MIT). Nothing loads from a CDN.

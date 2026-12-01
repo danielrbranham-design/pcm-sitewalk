@@ -8,16 +8,16 @@ Static PWA (no build step, no server). Plain JS in `docs/js/`, styles in `docs/c
 text/IDs in `docs/config.js`. Libraries are vendored in `docs/vendor/` (Pannellum, PDF.js, MSAL).
 README.md explains the field workflow and the design decisions in detail.
 
-- `app.js` screens/router · `store.js` IndexedDB · `ms.js` Microsoft sign-in + Graph (OneDrive) · `shared.js` team job setup
+- `app.js` screens/router · `store.js` IndexedDB on the phone · `ms.js` Microsoft sign-in + Graph (OneDrive) · `shared.js` team job setup
   in the job folder (`SiteWalk 360/_setup/project.json`) · `match.js`/`exif.js` photo↔point matching · `zip.js` walk files · `video.js` video walks (frames from X4 timelapse)
 - Microsoft: Entra app "PCM SiteWalk 360" (SPA, single tenant, delegated User.Read + Files.ReadWrite.All). IDs in config.js (not secrets).
 
 ## Every change
 1. Bump `version` in `docs/config.js` (phones only pick up new files when it changes).
 2. If you add a JS/CSS file, add it to `docs/index.html` and the precache list in `docs/sw.js`.
-3. Test (from `tools/`): `node devserver.mjs 8771 --no-api &` then
+3. Test (from `tools/`): `node devserver.mjs 8771 &` then `node smoke.js http://localhost:8771/ <out>` (strict: any error fails), and
    `node e2e.js http://localhost:8771/ <out> 390 844`, `node e2e_photo.js … 390 844`, `node e2e_backup.js …`,
-   `node e2e_onedrive.js …`, `node e2e_team.js …`, `node e2e_video.js …`, `node e2e_artifact.js …`, `node test_match.js`.
+   `node e2e_onedrive.js …`, `node e2e_team.js …`, `node e2e_video.js …`, `node test_match.js`.
    OneDrive tests use a fake Microsoft Graph — real tenant behavior can still differ.
 4. Bigger or riskier changes: `tools/publish_test.sh` first → Daniel tries the test copy
    (https://danielrbranham-design.github.io/pcm-sitewalk-test/ — own storage, red TEST COPY label) → then push to `main`.
@@ -27,4 +27,5 @@ README.md explains the field workflow and the design decisions in detail.
 ## Rules
 - Repo is public: no personal names/emails, real job data, or secrets in code, tests or docs.
 - Keep it simple and field-proof ("idiot proof"); plain-English UI text.
-- The old claude.ai artifact copy is frozen — don't update it unless asked.
+- The old claude.ai artifact copy is frozen — don't update it unless asked. (Its Cloudflare/Claude-storage sync code was removed from this repo in 2.8.)
+- Words in the UI: **Capture Points**, **Drawing**, **Save** (to OneDrive). One status signal: the cloud light.

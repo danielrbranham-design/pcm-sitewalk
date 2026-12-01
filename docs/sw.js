@@ -7,7 +7,7 @@ const PFX = self.APP_CONFIG.instance ? `pcm-${self.APP_CONFIG.instance}-` : "pcm
 const SHELL = PFX + "shell-" + V;
 const PANOS = PFX + "panos"; // kept across versions (large)
 const SHELL_FILES = [
-  "./", "index.html", "theme.css", "config.js", "css/app.css", "js/app.js", "js/planview.js", "js/pano.js", "js/exif.js", "js/match.js", "js/zip.js", "js/store.js", "js/sync.js", "js/imageio.js", "js/video.js", "js/ms.js", "js/shared.js",
+  "./", "index.html", "theme.css", "config.js", "css/app.css", "js/app.js", "js/planview.js", "js/pano.js", "js/exif.js", "js/match.js", "js/zip.js", "js/store.js", "js/imageio.js", "js/video.js", "js/ms.js", "js/shared.js",
   "vendor/pannellum/pannellum.js", "vendor/pannellum/pannellum.css", "manifest.webmanifest",
   "brand/pcm-mark-256.png", "brand/pcm-logo.png", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png",
   "data/projects.json"
@@ -38,13 +38,6 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return; // Microsoft sign-in / Graph calls go straight to the network
-  if (url.pathname.includes("/api/")) {
-    // team-sync API: files are immutable → cache-first; everything else network-only
-    if (/\/api\/file\//.test(url.pathname)) {
-      e.respondWith(caches.open(PANOS).then(async (c) => { const hit = await c.match(req); if (hit) return hit; const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res; }));
-    }
-    return;
-  }
   if (req.mode === "navigate") {
     e.respondWith(fetch(req, { cache: "no-cache" }).catch(() => caches.match("index.html")));
     return;

@@ -35,7 +35,7 @@
       this.el.appendChild(this.loadingEl);
       container.appendChild(this.el);
       this.s = 0.1; this.tx = 0; this.ty = 0;
-      this.pins = []; this.route = []; this.selected = null; this.markers = []; this.lines = []; this.trail = [];
+      this.pins = []; this.route = []; this.selected = null;  this.trail = [];
       this.pointers = new Map();
       this._raf = 0;
       if (this.o.interactive) this._bind();
@@ -120,8 +120,6 @@
     setPins(pins) { this.pins = pins || []; this._schedule(); }
     setRoute(route, color) { this.route = route || []; this.routeColor = color; this._schedule(); }
     setSelected(sel) { this.selected = sel; this._schedule(); } // {x,y,yaw,hfov,color}
-    setMarkers(m) { this.markers = m || []; this._schedule(); }
-    setLines(l) { this.lines = l || []; this._schedule(); }
     /** Video-walk frames between dots: [{id,x,y,on}] — small tappable dots along the route. */
     setTrail(t) { this.trail = t || []; this._schedule(); }
 
@@ -148,10 +146,6 @@
         const c = this.routeColor || "var(--accent)";
         html += `<polyline points="${pts}" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
         html += `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round" stroke-linejoin="round"/>`;
-      }
-      for (const l of this.lines) {
-        const a = this.toScreen(l[0], l[1]), b = this.toScreen(l[2], l[3]);
-        html += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${l[4]}" stroke-width="3" stroke-dasharray="6 5"/>`;
       }
       // video trail (under pins)
       for (const t of this.trail) {
@@ -202,10 +196,6 @@
       for (const [x, y, t, hi] of labels) {
         const tw = t.length * 7.6 + 12;
         html += `<g transform="translate(${x + 15},${y - 11})"><rect width="${tw}" height="22" rx="6" fill="${hi ? "#f26b1d" : "#13171c"}" opacity=".9"/><text x="${tw / 2}" y="15.5" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${t.replace(/[<&]/g, "")}</text></g>`;
-      }
-      for (const m of this.markers) {
-        const [mx, my] = this.toScreen(m.x, m.y);
-        html += `<g transform="translate(${mx},${my})"><circle r="18" fill="none" stroke="#111" stroke-width="2" opacity=".35"/><circle r="9" fill="#fff" stroke="#111" stroke-width="3"/><circle r="3" fill="#111"/></g>`;
       }
       this.svg.innerHTML = html;
     }
