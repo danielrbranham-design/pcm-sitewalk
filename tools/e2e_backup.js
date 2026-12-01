@@ -15,7 +15,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const ev = (fn, a) => p.evaluate(fn, a);
   console.log("\n=== Originals + backup ===");
   await p.goto(base); await p.waitForSelector("#newProj");
-  ok(!!(await p.$("#openWalk")), "home screen has an “Open a walk file” button");
+  ok(!(await p.$("#openWalk")), "home screen is just Join a job / New project (walk files open from the menu)");
   ok(await ev(() => !Store.keepOriginals()), "full-size originals are OFF by default (viewing copies only)");
   await ev(() => Store.setKeepOriginals(true)); // the rest of this test covers the workflow with the setting turned on
   const ids = await ev(async () => {
@@ -94,7 +94,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   // --- fresh phone opens the walk file: originals come along
   console.log("Open on another phone");
   const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const p2 = await c2.newPage(); p2.on("pageerror", (e) => errs.push(e.message));
-  await p2.goto(base); await p2.waitForSelector("#openWalk"); await tap("#openWalk", p2);
+  await p2.goto(base); await p2.waitForSelector("#menuBtn"); await (await p2.$("#menuBtn")).tap(); await p2.waitForSelector("#mImport"); await p2.waitForTimeout(400); await (await p2.$("#mImport")).tap(); await p2.waitForSelector("#wfPick", { state: "attached" });
   await p2.waitForSelector("#wfPick", { state: "attached" });
   ok((await p2.textContent(".sheet")).includes("OneDrive"), "“Open a walk file” explains where to find it (OneDrive → job folder)");
   await p2.setInputFiles("#wfPick", zp2); await p2.waitForSelector(".chip", { timeout: 30000 }); await p2.waitForTimeout(600);

@@ -205,7 +205,6 @@ const waitText = (p, sel, s, t) => p.waitForFunction(([sel, s]) => { const e = d
   const S = await person(browser, "TOKEN-SAM", { mobile: true });
   const zp = `${OUT}/team-walk.zip`; fs.writeFileSync(zp, zipIt.content);
   await S.goto(base); await S.waitForSelector("#joinJob"); await S.waitForTimeout(300);
-  ok(!(await S.$("#openWalk")), "signed in to Microsoft: home screen has no “Have a walk file?” link (walks come from OneDrive)");
   await S.tap("#menuBtn"); await S.waitForSelector("#mImport"); await S.waitForTimeout(400); await S.tap("#mImport"); await S.waitForSelector("#wfPick", { state: "attached" }); await S.setInputFiles("#wfPick", zp);
   await S.waitForSelector(".sheet h2"); ok((await S.text(".sheet")).includes("This walk is for Riverside Clinic (Job # 250134)"), "Sam opens Alex's walk file → “This walk is for Riverside Clinic (Job # 250134). Join that job?”");
   await S.screenshot({ path: `${OUT}/team-07-join-from-file.png` });
@@ -224,7 +223,7 @@ const waitText = (p, sel, s, t) => p.waitForFunction(([sel, s]) => { const e = d
   const L = await person(browser, "TOKEN-SAM", { mobile: true, noMs: true });
   await L.goto(base); await L.waitForSelector("#newProj");
   await L.evaluate(() => Store.saveProject({ id: "legacy1", name: "Riverside (mine)", short: "Riverside", address: "", job: "250134", gc: "" }));
-  await L.reload(); await L.waitForSelector("#openWalk"); ok(true, "not signed in to Microsoft: the “Have a walk file?” link is on the home screen"); await L.tap("#openWalk"); await L.setInputFiles("#wfPick", zp);
+  await L.reload(); await L.waitForSelector("#menuBtn"); await (await L.$("#menuBtn")).tap(); await L.waitForSelector("#mImport"); await L.waitForTimeout(400); await (await L.$("#mImport")).tap(); await L.waitForSelector("#wfPick", { state: "attached" }); await L.setInputFiles("#wfPick", zp);
   await L.waitForSelector(".sheet h2"); const lt = await L.text(".sheet");
   ok(lt.includes("You already have Riverside (mine) (Job # 250134)") && lt.includes("different setup"), "warns: you already have a project for job 250134, this walk is from a different setup");
 

@@ -80,7 +80,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   // open the walk file on a "different phone"
   const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await c2.newPage();
   q.on("pageerror", (e) => errs.push("pageerror(2): " + e.message)); q.on("response", (r) => { if (r.url().startsWith(origin) && r.status() >= 400) errs.push(`HTTP(2) ${r.status()} ${r.url()}`); });
-  await q.goto(base); await q.waitForSelector("#openWalk"); await (await q.$("#openWalk")).tap(); await q.setInputFiles("#wfPick", zp);
+  await q.goto(base); await q.waitForSelector("#menuBtn"); await (await q.$("#menuBtn")).tap(); await q.waitForSelector("#mImport"); await q.waitForTimeout(400); await (await q.$("#mImport")).tap(); await q.waitForSelector("#wfPick", { state: "attached" }); await q.setInputFiles("#wfPick", zp);
   await q.waitForFunction(() => /\?w=/.test(location.hash), null, { timeout: 30000 }); ok(true, "walk file opens on another phone");
   clean("menus, offline, walk file on another phone");
   await browser.close();

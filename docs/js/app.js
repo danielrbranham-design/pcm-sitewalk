@@ -243,14 +243,13 @@
       ${activeHtml.join("")}
       <div class="proj-head"><div><h1 class="page-title">Projects</h1><p class="page-sub" style="margin-bottom:6px">360° photos at fixed capture points on your drawings.</p></div>
         <div class="home-actions${MS.available() && MS.configured() ? "" : " one"}">${MS.available() && MS.configured() ? `<button class="btn primary" id="joinJob">${I.folder} Join a job</button><button class="btn" id="newProj">${I.plus} New project</button>` : `<button class="btn primary" id="newProj">${I.plus} New project</button>`}</div>
-        ${MS.signedInHint() ? "" : `<button class="home-link" id="openWalk">${I.file} Have a walk file? Open it</button>`}</div>
+</div>
       <a class="card promo" href="#/how" style="margin-top:16px">${howArt(0, "promo-art")}<div><h3>How it works</h3><p>Drop capture points once → record the walk → photos land on the drawing.</p></div><span class="chev">${I.chev}</span></a>
       ${mine.length ? `<div class="section-title">My projects</div><div class="grid cols-2">${cards.filter((c) => !c.p.sample).map(card).join("")}</div>` : `<div class="card empty-card"><b>No projects of your own yet.</b><p class="card-meta">Create one, add a drawing, drop capture points, then walk it with the X4.</p></div>`}
       <div class="section-title">Sample projects</div>
       <div class="grid cols-2">${cards.filter((c) => c.p.sample).map(card).join("")}</div>
     `);
     document.getElementById("newProj").onclick = () => projectDialog();
-    const ow = document.getElementById("openWalk"); if (ow) ow.onclick = () => openWalkHelp(); // signed in to Microsoft: walks come from OneDrive, so this lives in the menu only
     const jj = document.getElementById("joinJob"); if (jj) jj.onclick = () => joinDialog();
   }
   /** "Join a job": find the job folder → if a teammate already set the job up, this phone gets the same drawings + capture points. */
@@ -2081,7 +2080,15 @@
   }
 
   // ---------- router ----------
-  async function route() {
+  // One screen draw at a time: if another is asked for while one is running, it runs right after —
+  // so the screen you end up on is always the last one asked for (no older screen painting over a newer one).
+  let routing = null, routeAgain = false;
+  function route() {
+    if (routing) { routeAgain = true; return routing; }
+    routing = (async () => { try { do { routeAgain = false; await routeOnce(); } while (routeAgain); } finally { routing = null; } })();
+    return routing;
+  }
+  async function routeOnce() {
     document.querySelectorAll(".scrim").forEach((x) => x.remove()); // never leave a dialog over the next screen
     if (cleanup) { try { cleanup(); } catch (e) { console.error(e); } cleanup = null; }
     const h = (location.hash || "#/").split("?")[0];

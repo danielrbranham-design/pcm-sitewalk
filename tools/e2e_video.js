@@ -179,7 +179,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const zp = path.join(OUT, "video-walk.zip"); await dl.saveAs(zp);
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const q = await ctx2.newPage(); q.on("pageerror", (e) => errs.push(e.message));
-  await q.goto(base); await q.waitForSelector("#openWalk"); await tap("#openWalk", q); await q.setInputFiles("#wfPick", zp);
+  await q.goto(base); await q.waitForSelector("#menuBtn"); await (await q.$("#menuBtn")).tap(); await q.waitForSelector("#mImport"); await q.waitForTimeout(400); await (await q.$("#mImport")).tap(); await q.waitForSelector("#wfPick", { state: "attached" }); await q.setInputFiles("#wfPick", zp);
   await q.waitForFunction(() => /\?w=/.test(location.hash), null, { timeout: 30000 }); await q.waitForTimeout(500);
   const r2 = await q.evaluate(async (w) => { const l = await Store.rawShots(w); const t = l.filter((s) => s.kind === "trail"); return { nd: l.filter((s) => s.kind === "360").length, nt: t.length, xy: t.every((s) => s.x != null && s.y != null), rec: !!(await Store.walk(w)).rec }; }, wid);
   ok(r2.nd === 4 && r2.nt === res.nt && r2.xy && r2.rec, "walk file → another phone: dot photos + route frames + positions all restored");
