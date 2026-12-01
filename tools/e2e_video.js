@@ -73,6 +73,12 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok(res.t0.x > 400 && res.t0.x < 900 && Math.abs(res.t0.red - 255 * ((res.t0.at - 1764500000000) / 1000 + 3) / 10 / 20) <= 6, "route frames sit between the dots on the plan and match their moment in the video");
   ok(res.video && res.video.scale === 10 && res.video.offset === 3, "walk remembers the video, speed and nudge");
   ok((await p.textContent("#hint")).includes("video frames along the route"), "plan: “+ N video frames along the route (small dots)”");
+  if (await p.$(".sheet [data-close]")) { await p.waitForTimeout(450); await tap(".sheet .btn[data-close]"); await p.waitForTimeout(400); }
+  await p.screenshot({ path: `${OUT}/vid-02b-view-button.png` });
+  ok((await p.textContent("#viewWalk")).includes("View this walk") && (await p.getAttribute("#viewWalk", "class")).includes("primary") && !(await p.getAttribute("#startWalk", "class")).includes("primary"),
+    "a walk with photos: the main button is “▶ View this walk” (New walk becomes secondary)");
+  await tap("#viewWalk"); await p.waitForSelector(".v-title"); ok(p.url().endsWith(`/v/${wid}/v0`), "▶ View this walk opens the walk at its first photo");
+  await p.goto(`${sheetUrl}?w=${wid}`); await p.waitForSelector("#viewWalk");
   // viewer: step through the walk frame by frame
   const trailId = await ev(async (w) => (await Store.rawShots(w)).filter((s) => s.kind === "trail").sort((a, b) => a.takenAt - b.takenAt)[0].id, wid);
   await p.goto(`${sheetUrl}/v/${wid}/t~${trailId}`); await p.waitForSelector(".v-title"); await p.waitForTimeout(800);

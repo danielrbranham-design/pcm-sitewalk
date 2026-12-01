@@ -192,6 +192,7 @@
         } else {
           if (isSel) html += `<circle cx="${c.sx}" cy="${c.sy}" r="18" fill="${sel && sel.color || "#f26b1d"}" opacity=".25"/>`;
           const r = isSel ? 11 : (showNums || p.style === "done" ? 10 : 7);
+          if (p.ring && !isSel) html += `<circle cx="${c.sx}" cy="${c.sy}" r="${r + 4.5}" fill="#fff" stroke="#f26b1d" stroke-width="3"/>`; // has photos: tap to look around
           html += `<circle cx="${c.sx}" cy="${c.sy}" r="${r}" fill="${isSel ? (sel && sel.color || "#f26b1d") : col}" stroke="#fff" stroke-width="${isSel ? 3.5 : 2.5}"${p.dim ? ' opacity=".45"' : ""}/>`;
           if (p.style === "done") html += `<path d="M${c.sx - 4.5},${c.sy} l3,3.2 l6,-6.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
           else if (showNums && p.n != null && !p.label) html += `<text x="${c.sx}" y="${c.sy + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${p.n}</text>`;

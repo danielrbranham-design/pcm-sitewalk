@@ -434,20 +434,29 @@
       // show each walk's photos where the dots were when it was walked (dots moved later don't drag old photos along)
       const at = w && w.pointsAt ? new Map(w.pointsAt.map((q) => [q.id, q])) : null;
       const pts = sheet.points.map((p) => (at && at.has(p.id) ? { ...p, x: at.get(p.id).x, y: at.get(p.id).y } : p));
-      pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, style: w && ctx.has(w.id, p.id) ? undefined : "empty" })));
+      pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, ring: !!(w && ctx.has(w.id, p.id)), style: w && ctx.has(w.id, p.id) ? undefined : "empty" })));
       pv.setRoute(pts.map((p) => [p.x, p.y]), "#f26b1d");
       pv.setTrail(w ? (ctx.trails.get(w.id) || []).map((t) => ({ id: t.id, x: t.x, y: t.y })) : []);
       const sel = lv && w && lv.walkId === w.id && (pts.find((x) => x.id === lv.pointId) || (ctx.trails.get(w.id) || []).find((x) => "t~" + x.id === lv.pointId));
       pv.setSelected(sel ? { id: sel.id, x: sel.x, y: sel.y, yaw: lv.heading, hfov: Math.min(110, lv.hfov || 90), color: "#f26b1d" } : null);
       const hint = document.getElementById("hint");
       const actions = [];
+      // a walk with photos: viewing it is the main thing to do here
+      const firstView = (() => {
+        if (!w || !ctx.count(w.id)) return null;
+        if (lv && lv.walkId === w.id && (ctx.has(w.id, lv.pointId) || String(lv.pointId).startsWith("t~"))) return lv.pointId;
+        const tr = ctx.trails.get(w.id) || [];
+        if (tr.length) { const sm = ctx.shots.get(w.id); const all = [...[...sm.values()].map((x) => ({ k: x.pointId, t: x.takenAt })), ...tr.map((x) => ({ k: "t~" + x.id, t: x.takenAt }))].sort((a, b) => a.t - b.t); return all[0].k; }
+        const p0 = sheet.points.find((p) => ctx.has(w.id, p.id)); return p0 && p0.id;
+      })();
+      if (firstView && !ctx.active) actions.push(`<a class="btn primary" id="viewWalk" href="${ctx.base}/v/${w.id}/${firstView}">▶ View this walk</a>`);
       if (ctx.active) actions.push(`<a class="btn primary" href="${ctx.base}/walk/${ctx.active.id}">${I.walk} Resume walk</a>`);
-      else if (sheet.points.length) actions.push(`<button class="btn primary" id="startWalk">${I.walk} Start walk</button>`);
+      else if (sheet.points.length) actions.push(`<button class="btn ${firstView ? "" : "primary"}" id="startWalk">${I.walk} ${firstView ? "New walk" : "Start walk"}</button>`);
       else if (ctx.editable) actions.push(`<a class="btn primary" href="${ctx.base}/edit">${I.pin} Add capture points</a>`);
       if (w && !w.sample && w.mode !== "photo" && shots.size < Match.effectiveTaps(w.taps).length) actions.push(`<a class="btn" href="${ctx.base}/import/${w.id}">${I.upload} ${w.mode === "video" ? "Import video" : "Import photos"}</a>`);
       if (done.length > 1) actions.push(`<a class="btn" href="${ctx.base}/compare?a=${done[Math.max(0, wi - 1)].id}&b=${w.id}">${I.compare} Compare</a>`);
       const nTrail = w ? (ctx.trails.get(w.id) || []).length : 0;
-      const status = w ? `<div class="h1">${walkLabel(w, done)} · ${ctx.count(w.id)} of ${sheet.points.length} points have photos</div><div class="h2">${nTrail ? `+ ${nTrail} video frames along the route (small dots) · ` : ""}Tap a point to look around${w.sample ? " · sample walk" : ""}</div>`
+      const status = w ? `<div class="h1">${walkLabel(w, done)} · ${ctx.count(w.id)} of ${sheet.points.length} points have photos</div><div class="h2">${nTrail ? `+ ${nTrail} video frames along the route (small dots) · ` : ""}${ctx.count(w.id) ? "Tap <b>▶ View this walk</b>, or any ringed dot to look around there" : "No photos on this walk yet"}${w.sample ? " · sample walk" : ""}</div>`
         : `<div class="h1">${sheet.points.length ? "No walks yet" : "No capture points yet"}</div><div class="h2">${sheet.points.length ? "Start a walk, log each point, then import the X4 photos." : "Drop numbered points where photos should be taken."}</div>`;
       const needBk = w && !Sync.enabled && Store.backedUp(w, ctx.count(w.id)) === false;
       const teamHtml = team.length ? `<div class="team-bar"><span>☁ <b>${team.length}</b> team walk${team.length > 1 ? "s" : ""} in OneDrive not on this phone</span><button class="btn sm" id="teamBtn">Show</button></div>` : "";
