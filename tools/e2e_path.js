@@ -35,6 +35,18 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
     for (let k = 0; k < 6; k++) await step();
     for (let i = 0; i < 50; i++) { push(-9.81, -90); await wait(20); } // ≈1 s at 90°/s, clockwise seen from above
     for (let k = 0; k < 6; k++) await step(); });
+  // hand-held walking: small, steady bounces (±0.7 m/s² at 1.7 steps/s, a little noise) for 10 s, phone tilted 50°
+  const hh = await ev(async () => {
+    const M = VideoWalk.motion(); await M.start(); const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const tilt = 50 * Math.PI / 180, t0 = performance.now(); let k = 0;
+    while (performance.now() - t0 < 10000) {
+      const t = (performance.now() - t0) / 1000, b = 0.7 * Math.sin(2 * Math.PI * 1.7 * t) + (Math.sin(k * 12.9898) * 43758.5453 % 1) * 0.12; k++;
+      const g = 9.81 + b; window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x: 0, y: -g * Math.sin(tilt), z: -g * Math.cos(tilt) }, rotationRate: { alpha: 0, beta: 0, gamma: 0 }, interval: 0.016 }));
+      await wait(16);
+    }
+    M.stop(); return M.steps.length;
+  });
+  ok(hh >= 14 && hh <= 20, `hand-held walking (small bounces, phone tilted): counted ${hh} steps for ~17 real`);
   const mid = await ev(async () => { const w = (await Store.walks("ps")).find((x) => x.status === "active"); return { steps: (w.steps || []).length, yaw: (w.gyro || []).slice(-1)[0] }; });
   await tap("#main"); await p.waitForTimeout(300);
   ok((await p.textContent("#main")).includes("Tap where you stopped"), "Stop → tap where you stopped");

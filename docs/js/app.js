@@ -890,7 +890,7 @@
         <div class="cap-row" id="row"></div>
       </div></div>`;
     const stage = document.getElementById("stage");
-    const motion = VideoWalk.motion({ steps: walk.steps, compass: walk.compass, gyro: walk.gyro });
+    const motion = VideoWalk.motion({ steps: walk.steps, compass: walk.compass, gyro: walk.gyro, accel: walk.accel, keepRaw: true }); // path walks (test) keep the raw bounce for tuning
     const pv = new PlanView(stage, {
       width: ctx.sheet.w, height: ctx.sheet.h, srcs: ctx.sheet.srcs, mdWidth: ctx.sheet.mdWidth, deferFull: true, labels: "always", cluster: false, pad: 8,
       initial: (v) => v.fit(),
@@ -901,7 +901,7 @@
     document.getElementById("zOut").onclick = () => pv.zoomAt(1 / 1.8, pv.vw / 2, pv.vh / 2, true);
     document.getElementById("zFit").onclick = () => pv.fit(true);
     const recording = () => !!(walk.rec && walk.rec.start && !walk.rec.stopAt);
-    async function persist() { walk.steps = motion.steps.slice(); walk.compass = motion.compass.slice(); walk.gyro = motion.gyro.slice(); walk = await Store.saveWalk(walk, true); }
+    async function persist() { walk.steps = motion.steps.slice(); walk.compass = motion.compass.slice(); walk.gyro = motion.gyro.slice(); walk.accel = motion.accel.slice(); walk = await Store.saveWalk(walk, true); }
     async function placeAnchor(kind, x, y) {
       if (x < 0 || y < 0 || x > ctx.sheet.w || y > ctx.sheet.h) return;
       haptic();
@@ -1987,7 +1987,7 @@
       project: { id: p.id, name: p.name, short: p.short || p.name, address: p.address || "", job: p.job || "", gc: p.gc || "", sample: !!p.sample,
         ...(p.oneDrive && p.oneDrive.driveId ? { oneDrive: { driveId: p.oneDrive.driveId, id: p.oneDrive.id, name: p.oneDrive.name, webUrl: p.oneDrive.webUrl, jobFolder: p.oneDrive.jobFolder } } : {}) },
       sheet: sheetMeta, walk: { id: w.id, date: w.date, mode: w.mode || "360", startedAt: w.startedAt, endedAt: w.endedAt || null, taps: w.taps, log: w.log || [], heading: w.heading || null, by: w.by || undefined, pointsAt: w.pointsAt || undefined, rec: w.rec || undefined, video: w.video || undefined,
-        anchors: w.anchors || undefined, steps: w.steps || undefined, gyro: w.gyro || undefined, compass: w.compass || undefined }, shots };
+        anchors: w.anchors || undefined, steps: w.steps || undefined, gyro: w.gyro || undefined, compass: w.compass || undefined, accel: w.accel || undefined }, shots };
     files.unshift({ name: "walk.json", data: new TextEncoder().encode(JSON.stringify(manifest, null, 1)) });
     const blob = await Zip.writeBlob(files, onProgress);
     const job = (p.job || p.short || "").toString().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -2058,7 +2058,7 @@
       else if (prior && !(await ask("Replace the copy of this walk on this phone?", "Replace", false, `${fmtDate(m.walk.date)} on ${m.sheet.number}`))) { if (t) t.remove(); return; }
       await Store.saveWalk({ id: wid, sheetId: sid, date: m.walk.date, startedAt: m.walk.startedAt, endedAt: m.walk.endedAt, status: "done", mode: m.walk.mode || "360", taps: m.walk.taps, log: m.walk.log, cursor: 0, heading: m.walk.heading || { mode: "travel", offset: 0 },
         ...(opts.remoteItemId ? { remoteItemIds: [opts.remoteItemId] } : {}), by: m.walk.by || undefined, pointsAt: m.walk.pointsAt || undefined, rec: m.walk.rec || undefined, video: m.walk.video || undefined,
-        anchors: m.walk.anchors || undefined, steps: m.walk.steps || undefined, gyro: m.walk.gyro || undefined, compass: m.walk.compass || undefined }, true);
+        anchors: m.walk.anchors || undefined, steps: m.walk.steps || undefined, gyro: m.walk.gyro || undefined, compass: m.walk.compass || undefined, accel: m.walk.accel || undefined }, true);
       if (prior && !prior.sample) for (const s of await Store.rawShots(wid)) await Store._del("shots", s.id);
       const res = await Store.replaceShots(wid, m.shots.map((s) => ({ id: s.id + (prior && prior.sample ? "-c" : ""), pointId: s.pointId, kind: s.kind || "360", w: s.w || undefined, h: s.h || undefined, takenAt: s.takenAt, name: s.name, align: s.align,
         ...(s.x != null ? { x: s.x, y: s.y, seq: s.seq } : {}), ...(s.src ? { src: s.src } : {}),

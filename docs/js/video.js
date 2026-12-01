@@ -239,24 +239,32 @@
   // ---------- the phone's motion sensors during a video walk ----------
   /** Step counter (from the accelerometer) + compass samples. start() must be called from a tap (iPhone asks permission). */
   function motion(seed) {
-    let f = 9.81, up = false, lastStep = 0, lastC = 0, gx = 0, gy = 0, gz = -9.81, yaw = 0, lastT = 0, lastG = 0;
-    const M = { on: false, steps: ((seed && seed.steps) || []).slice(), compass: ((seed && seed.compass) || []).slice(), gyro: ((seed && seed.gyro) || []).slice(), onStep: null };
+    let up = false, lastStep = 0, lastC = 0, gx = 0, gy = 0, gz = -9.81, yaw = 0, lastT = 0, lastG = 0, lastA = 0;
+    let vs = 0, mean = 0, varr = 0.25, peak = 0; // vertical bounce: smoothed value, running mean and variance (adapts to how the phone is held)
+    const M = { on: false, steps: ((seed && seed.steps) || []).slice(), compass: ((seed && seed.compass) || []).slice(), gyro: ((seed && seed.gyro) || []).slice(),
+      accel: ((seed && seed.accel) || []).slice(), keepRaw: !!(seed && seed.keepRaw), onStep: null };
     if (M.gyro.length) yaw = M.gyro[M.gyro.length - 1][1];
     const m = (e) => {
       const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
       // turning: rotation rate around "down" (gravity), so it works however the phone is tilted. Integrated → heading (relative)
       const now0 = Date.now(), rr = e.rotationRate;
-      gx = gx * 0.9 + a.x * 0.1; gy = gy * 0.9 + a.y * 0.1; gz = gz * 0.9 + a.z * 0.1;
+      gx = gx * 0.97 + a.x * 0.03; gy = gy * 0.97 + a.y * 0.03; gz = gz * 0.97 + a.z * 0.03; // "down", slow enough not to follow footstep bounce
       if (rr && rr.alpha != null && lastT) {
         const gn = Math.hypot(gx, gy, gz) || 9.81, dt = Math.min(0.2, (now0 - lastT) / 1000);
         yaw += ((rr.beta || 0) * gx + (rr.gamma || 0) * gy + (rr.alpha || 0) * gz) / gn * dt; // + = turned right (iPhone axes)
         if (now0 - lastG >= 300) { lastG = now0; M.gyro.push([now0, Math.round(yaw * 10) / 10]); }
       }
       lastT = now0;
-      f = f * 0.75 + Math.hypot(a.x, a.y, a.z) * 0.25; // smoothed total acceleration (≈ 9.8 standing still)
-      const now = Date.now();
-      if (!up && f > 10.7 && now - lastStep > 280) up = true;        // foot strike: a bump above gravity…
-      else if (up && f < 9.9) { up = false; lastStep = now; M.steps.push(now); if (M.onStep) M.onStep(M.steps.length); } // …and back down = 1 step
+      // steps: the up-and-down bounce along "down" (gravity), compared with its own recent size — so a phone held steady
+      // in the hand (small bounces) counts as well as one swinging in a pocket (big bounces)
+      const now = Date.now(), gn0 = Math.hypot(gx, gy, gz) || 9.81;
+      const vert = (a.x * gx + a.y * gy + a.z * gz) / gn0 - gn0; // + = pushed up
+      vs = vs * 0.6 + vert * 0.4;
+      mean = mean * 0.98 + vs * 0.02; const d = vs - mean; varr = varr * 0.98 + d * d * 0.02;
+      const sd = Math.sqrt(varr), hi = Math.max(0.25, 0.6 * sd);
+      if (!up && d > hi && now - lastStep > 260) { up = true; peak = d; }
+      else if (up) { if (d > peak) peak = d; if (d < -0.3 * hi) { up = false; if (now - lastStep > 260) { lastStep = now; M.steps.push(now); if (M.onStep) M.onStep(M.steps.length); } } }
+      if (M.keepRaw && now - lastA >= 40) { lastA = now; M.accel.push([now, Math.round(vert * 100) / 100]); } // raw bounce, 25/s, for tuning
     };
     const o = (e) => {
       const now = Date.now(); if (now - lastC < 400) return;
