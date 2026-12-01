@@ -86,7 +86,7 @@ Tested with a generated video whose color encodes time: every dot frame came fro
 1. **The app asks.** Ending a phone-photo walk, or saving imported X4 photos, pops up **"Last step: back up this walk."**
 2. **One file.** **Save walk file** builds one `.zip` named after the job, sheet and date (e.g. `250134_M-101_2026-11-30_with-originals_walk.zip`).
 3. **Saved to OneDrive.** On iPhone the share sheet opens: tap **Save to Files → OneDrive → the job folder**.
-4. **Originals.** When the originals setting is on, **"Include full-size originals"** is checked in the backup dialog, which shows the file size with and without them.
+4. **Originals.** When the originals setting is on, **"Include full-size originals"** is checked in the save dialog, which shows the file size with and without them.
 5. **Warnings until it's done.** A walk that isn't backed up shows a **!** on its date, a **"Not backed up yet"** banner with **Back up now**, and a "walks not backed up" count on the home screen. They go away once it's backed up.
 6. **Freeing space.** Once a walk is backed up, the sheet's ⋯ menu offers **Free up space: remove originals** (viewing photos stay) and **remove walk from this phone**. Neither is offered for a walk that isn't backed up.
 7. **Opening on another phone.** **Open a walk file** (home screen and menu) explains where to look (OneDrive → job folder → `_walk.zip`) and restores the walk, including originals. A walk opened from a backup file counts as backed up.
@@ -96,7 +96,7 @@ Tested with a generated video whose color encodes time: every dot frame came fro
 
 ### Direct upload to OneDrive (Microsoft sign-in)
 
-On the hosted app, the save dialog's main button is **Upload to OneDrive**:
+On the hosted app, the save dialog's main button is **Save to OneDrive** (and finished walks save by themselves once you're signed in):
 - **First time:** sign in with your work Microsoft account.
 - **Every time after:** one tap uploads the walk file. Big files go up in 10 MB pieces with a progress bar, and failed pieces retry automatically.
 - **Where it goes:** the project's **job folder › SiteWalk 360**. Every job's walks land in its own job file.
