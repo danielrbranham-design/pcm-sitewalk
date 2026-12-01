@@ -329,10 +329,10 @@
     const urls = Store.samplePanos(p.id);
     const done = () => { btn.innerHTML = `${I.check} Saved for offline`; btn.disabled = true; msg.textContent = `All ${urls.length} full-res 360s are stored on this device.`; };
     if (EMBEDDED || !("caches" in window)) { btn.disabled = true; msg.textContent = EMBEDDED ? "Offline saving works in the installed app, not in this preview." : "Offline storage isn't available in this browser."; return; }
-    caches.open("pcm-panos").then(async (c) => { let k = 0; for (const u of urls) if (await c.match(u)) k++; if (k === urls.length) done(); }).catch(() => {});
+    caches.open((CFG.instance ? `pcm-${CFG.instance}-` : "pcm-") + "panos").then(async (c) => { let k = 0; for (const u of urls) if (await c.match(u)) k++; if (k === urls.length) done(); }).catch(() => {});
     btn.onclick = async () => {
       btn.disabled = true; bar.hidden = false;
-      const c = await caches.open("pcm-panos");
+      const c = await caches.open((CFG.instance ? `pcm-${CFG.instance}-` : "pcm-") + "panos");
       let k = 0, failed = 0;
       for (const u of urls) {
         try { if (!(await c.match(u))) { const r = await fetch(u); if (!r.ok) throw 0; await c.put(u, r); } } catch (e) { failed++; }
@@ -1769,7 +1769,7 @@
       if (done) {
         autoBanner(`✓ ${done} walk${done > 1 ? "s" : ""} backed up to OneDrive`, "ok", 3500);
         const h = (location.hash || "#/").split("?")[0];
-        if (/^#\/?$|^#\/p\/[^/]+(\/s\/[^/]+)?$/.test(h) && !document.querySelector(".scrim")) route();
+        if (/^#\/?$|^#\/p\/[^/]+(\/s\/[^/]+)?$/.test(h) && !document.querySelector(".scrim")) refreshScreen();
       }
     } catch (e) {
       autoBanner(e.code === "signin" ? `Walks aren't backing up: sign in to Microsoft (Menu → About).` : `☁ Not uploaded yet (${esc(e.message || e)}) — will retry when you have signal.`, "warn", 6000);
@@ -2060,9 +2060,12 @@
       shell(`<div class="empty"><div class="big">Something went wrong</div>${esc(e.message || e)}<div style="margin-top:14px"><a class="btn" href="#/">Back to projects</a></div></div>`);
     }
   }
+  /** Re-draw the current screen after background work — and if the person moved to another screen meanwhile, draw that one last. */
+  async function refreshScreen() { const h0 = location.hash; await route(); if (location.hash !== h0) await route(); }
   window.SiteWalk = { route, importWalkFile };
 
   async function boot() {
+    if (CFG.instance) document.body.classList.add("inst-test"); // the test copy says so on every screen
     try { await Store.init(); }
     catch (e) { $app.innerHTML = `<div class="empty" style="padding-top:80px"><div class="big">Can't load the app data</div>Check your connection and reload.</div>`; return; }
     if (!Store.ok) toast(Store.error || "On-device storage is unavailable — only sample projects will work.", 5000);

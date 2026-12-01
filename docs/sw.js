@@ -3,8 +3,9 @@
    (or all at once via "Save for offline" on a project). */
 importScripts("config.js");
 const V = self.APP_CONFIG.version;
-const SHELL = "pcm-shell-" + V;
-const PANOS = "pcm-panos"; // kept across versions (large)
+const PFX = self.APP_CONFIG.instance ? `pcm-${self.APP_CONFIG.instance}-` : "pcm-"; // the test copy has its own caches
+const SHELL = PFX + "shell-" + V;
+const PANOS = PFX + "panos"; // kept across versions (large)
 const SHELL_FILES = [
   "./", "index.html", "theme.css", "config.js", "css/app.css", "js/app.js", "js/planview.js", "js/pano.js", "js/exif.js", "js/match.js", "js/zip.js", "js/store.js", "js/sync.js", "js/imageio.js", "js/video.js", "js/ms.js", "js/shared.js",
   "vendor/pannellum/pannellum.js", "vendor/pannellum/pannellum.css", "manifest.webmanifest",
@@ -28,7 +29,7 @@ self.addEventListener("install", (e) => {
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith("pcm-shell-") && k !== SHELL) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith(PFX + "shell-") && k !== SHELL) await caches.delete(k);
     await self.clients.claim();
   })());
 });

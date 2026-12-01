@@ -45,7 +45,17 @@ One video per walk instead of exporting photos one at a time, and no dependence 
    - **Which way the picture faces:** some X4 footage turns with you; some is direction-locked (it keeps facing one way however you turn). On import the app compares frames before and after each turn on the route to tell which. Direction-locked is the default when it can't tell; the picture's front is assumed to face the way you started walking. If views are off, **Align → Whole walk** on any photo fixes the whole walk.
    - Frames are made on the device (phone or laptop). The video itself isn't stored or uploaded.
 
+**Smarter frames (2.6):**
+- **Phone motion sensors.** During a video walk the phone counts your steps and reads its compass (it asks permission once). Between two dot taps, route frames are placed by your steps (stops don't smear frames along the line) and the compass shape of your path (it bends where you turned). Each stretch is then fitted to start and end exactly on the two dots, which cancels compass errors from steel and ductwork.
+- **Standing still is skipped.** No steps since the last frame means it's dropped. Without step data, a frame that looks the same as the last one is dropped instead, and the rest are spaced evenly between the dots.
+- **Clearest frame.** Each photo is the sharpest, best-exposed of the neighbouring video frames.
+
 Tested with a generated video whose color encodes time: every dot frame came from the exact expected moment. **Not yet tested:** real X4 exports, and how fast iPhone Safari pulls frames from 5.7K/8K 360 video. A laptop is the fallback for big files.
+
+### Auto-upload and the timeline
+
+- **Auto-upload.** When you're signed in to Microsoft and the job folder is set, every finished walk uploads to the job folder by itself. There's no backup screen; a small banner shows progress. Anything not uploaded yet (no signal, or not signed in) is retried when the app opens, comes back to the front, or gets signal. It never opens a sign-in page in the background. Turn it off in **About → Uploading**.
+- **Timeline at a dot.** In the 360 viewer, the clock button lists every date's photo at that dot, newest first. Tap one to jump there, keeping your view direction.
 
 ### Full-size originals and backing up (the OneDrive workflow)
 
@@ -160,6 +170,14 @@ In every mode, changes queue on the phone first and upload in the background, an
 - **Open a walk file** (menu): imports it, creating the project and sheet if they're missing, or adding the walk to the existing sheet. It's a standard zip that any unzip tool can open.
 - **Team sync (optional):** see below.
 
+## Test copy
+
+A second copy of the app runs at `https://danielrbranham-design.github.io/pcm-sitewalk-test/` (repo `pcm-sitewalk-test`, GitHub Pages from `main` / root).
+- It keeps **its own storage** on the phone, separate from the real app, shows a red **TEST COPY** label, and is "SiteWalk TEST" on the Home Screen.
+- Publish the current code to it with `tools/publish_test.sh`, try it, then push to `main` for everyone.
+- For Microsoft sign-in there, the test address is also listed as a **Single-page application** redirect URI on the Entra app.
+- It uses real OneDrive, so test on test jobs and folders.
+
 ## Branding
 
 | What | Where |
@@ -236,9 +254,9 @@ node e2e_photo.js http://localhost:8771/ <outdir> 390 844   # iPhone photo mode 
 node e2e_artifact.js http://localhost:8771/ <outdir>        # claude.ai storage: survives closing the app
 node e2e_backup.js http://localhost:8771/ <outdir>          # originals + OneDrive backup workflow (24 checks)
 node test_zipblob.js                                        # walk files with 300 MB entries
-node e2e_onedrive.js http://localhost:8771/ <outdir>        # OneDrive upload + job folder vs a fake Microsoft Graph (33 checks)
+node e2e_onedrive.js http://localhost:8771/ <outdir>        # OneDrive upload, auto-upload + job folder vs a fake Microsoft Graph (40 checks)
 node e2e_team.js http://localhost:8771/ <outdir>            # two/three people sharing one job setup (31 checks)
-node e2e_video.js http://localhost:8771/ <outdir>           # 360 video walks: line-up, dot + route frames, viewer, walk file (22 checks)
+node e2e_video.js http://localhost:8771/ <outdir>           # 360 video walks: line-up, frames, still/clearest, steps+compass, viewer, timeline, walk file (39 checks)
 ```
 
 **Results (headless Chromium):**

@@ -5,7 +5,8 @@
      walk    {id,sheetId,date,startedAt,endedAt,status:'active'|'done',taps:[{pointId,t}],log:[],cursor,heading,sample}
      shot    {id,walkId,pointId,url,previewUrl,takenAt,name,align,sample}                                   */
 (function () {
-  const DBN = "pcm-sitewalk-v2", VER = 1;
+  const INST = (window.APP_CONFIG || {}).instance || "";
+  const DBN = "pcm-sitewalk-v2" + (INST ? "-" + INST : ""), VER = 1; // the test copy keeps its own data
   let dbp = null, SAMPLE = null;
   const urlCache = new Map();
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

@@ -19,7 +19,10 @@ README.md explains the field workflow and the design decisions in detail.
    `node e2e.js http://localhost:8771/ <out> 390 844`, `node e2e_photo.js … 390 844`, `node e2e_backup.js …`,
    `node e2e_onedrive.js …`, `node e2e_team.js …`, `node e2e_video.js …`, `node e2e_artifact.js …`, `node test_match.js`.
    OneDrive tests use a fake Microsoft Graph — real tenant behavior can still differ.
-4. Push to `main`. Tell Daniel to close and reopen the app; About shows the version.
+4. Bigger or riskier changes: `tools/publish_test.sh` first → Daniel tries the test copy
+   (https://danielrbranham-design.github.io/pcm-sitewalk-test/ — own storage, red TEST COPY label) → then push to `main`.
+5. Push to `main`. The app updates itself on the next open (About shows the version; About → Check for updates).
+6. Test on a real iPhone when possible — the tests run in Chrome, and iPhone Safari behaves differently (video, storage, updates).
 
 ## Rules
 - Repo is public: no personal names/emails, real job data, or secrets in code, tests or docs.
