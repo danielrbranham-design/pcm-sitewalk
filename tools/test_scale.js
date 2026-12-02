@@ -34,4 +34,10 @@ const ws = worst(run2({ pxPerM: ppm, stride: 0.72 })), wo = worst(run2({}));
 ok(run2({ pxPerM: ppm, stride: 0.72 }).segs[0].how === "scaled" && ws < 1.2 && ws < wo, `walk that doubles back: ${ws.toFixed(1)} m off with the scale vs ${wo.toFixed(1)} m stretching between start and stop`);
 const xs = good.frames.map((f) => f.x);
 ok(Math.max(...xs) <= B.x + 5 && good.frames[good.frames.length - 1] && Math.hypot(good.frames.at(-1).x - B.x, good.frames.at(-1).y - B.y) < 60, "path ends at the stop spot");
+// gyro that reads turns at half size (seen on a real iPhone walk): the compass sets the size right
+{ const T1 = 2e12, g = [], c = []; let hd = 0;
+  for (let i = 0; i < 120; i++) { const t = T1 + i * 300; if (i % 30 === 15) hd += 90; const true_ = hd + (i % 30 >= 15 && i % 30 < 18 ? 0 : 0); g.push([t, true_ * 0.5]); c.push([t, ((true_ + 40) % 360 + 360) % 360]); }
+  const h = V.gyroHeadings(g, c), turn = h[30][1] - h[0][1];
+  ok(Math.abs(turn - 90) < 12, `gyro reading turns at half size → corrected against the compass (a 90° turn reads ${turn.toFixed(0)}°)`); }
+{ const h = V.devHeading(0, 60, 0), h2 = V.devHeading(90, 60, 0); ok(Math.abs(h - 0) < 1 && Math.abs(h2 - 270) < 1, "phone direction from its orientation: turning left 90° → heading 270°"); }
 console.log(`\n${n} checks passed`);

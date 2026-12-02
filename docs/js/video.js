@@ -46,7 +46,20 @@
       }
       if (agree < -1) sign = -1; // the compass clearly turns the other way: this phone reports rotation mirrored
     }
-    return gyro.map(([t, h]) => [t, h * sign]);
+    // turn size: on some phones/grips the gyro reads turns too small (about half, seen on iPhone held tilted). The compass gets
+    // the size of a turn about right even where steel bends its direction, so take the typical ratio over clear turns.
+    let scale = 1;
+    if (compass.length > 10) {
+      const r = [];
+      for (let k = 0; k + 7 < gyro.length; k += 3) {
+        const g0 = gyro[k], g1 = gyro[k + 7], c0 = headingAt(compass, g0[0]), c1 = headingAt(compass, g1[0]);
+        if (c0 == null || c1 == null) continue;
+        const dg = (g1[1] - g0[1]) * sign, dc = ((c1 - c0) % 360 + 540) % 360 - 180;
+        if (Math.abs(dc) > 35 && Math.abs(dg) > 10 && Math.sign(dg) === Math.sign(dc)) r.push(Math.abs(dc / dg));
+      }
+      if (r.length >= 3) { r.sort((x, y) => x - y); const med = r[r.length >> 1]; if (med > 1.25 || med < 0.8) scale = clamp(med, 0.6, 2.5); }
+    }
+    return gyro.map(([t, h]) => [t, h * sign * scale]);
   }
   const lowerCount = (arr, t) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= t) lo = m + 1; else hi = m; } return lo; };
   function headingAt(compass, t) {
@@ -258,11 +271,19 @@
 
   // ---------- the phone's motion sensors during a video walk ----------
   /** Step counter (from the accelerometer) + compass samples. start() must be called from a tap (iPhone asks permission). */
+  /** Which way the phone points, from deviceorientation alpha/beta/gamma (W3C formula; on iPhone alpha starts at an arbitrary
+      zero, so this is a relative heading). Clockwise degrees, like a compass. */
+  function devHeading(alpha, beta, gamma) {
+    const r = Math.PI / 180, cA = Math.cos(alpha * r), sA = Math.sin(alpha * r), sB = Math.sin(beta * r), cG = Math.cos(gamma * r), sG = Math.sin(gamma * r);
+    const rA = -cA * sG - sA * sB * cG, rB = -sA * sG + cA * sB * cG;
+    let h = Math.atan(rA / rB); if (rB < 0) h += Math.PI; else if (rA < 0) h += 2 * Math.PI;
+    return h / r;
+  }
   function motion(seed) {
-    let up = false, lastStep = 0, lastC = 0, gx = 0, gy = 0, gz = -9.81, yaw = 0, lastT = 0, lastG = 0, lastA = 0;
+    let lastO = 0, up = false, lastStep = 0, lastC = 0, gx = 0, gy = 0, gz = -9.81, yaw = 0, lastT = 0, lastG = 0, lastA = 0;
     let vs = 0, mean = 0, varr = 0.25, peak = 0; // vertical bounce: smoothed value, running mean and variance (adapts to how the phone is held)
     const M = { on: false, steps: ((seed && seed.steps) || []).slice(), compass: ((seed && seed.compass) || []).slice(), gyro: ((seed && seed.gyro) || []).slice(),
-      accel: ((seed && seed.accel) || []).slice(), keepRaw: !!(seed && seed.keepRaw), onStep: null };
+      accel: ((seed && seed.accel) || []).slice(), orient: ((seed && seed.orient) || []).slice(), keepRaw: !!(seed && seed.keepRaw), onStep: null };
     if (M.gyro.length) yaw = M.gyro[M.gyro.length - 1][1];
     const m = (e) => {
       const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
@@ -287,7 +308,15 @@
       if (M.keepRaw && now - lastA >= 40) { lastA = now; M.accel.push([now, Math.round(vert * 100) / 100]); } // raw bounce, 25/s, for tuning
     };
     const o = (e) => {
-      const now = Date.now(); if (now - lastC < 400) return;
+      const now = Date.now();
+      // iPhone's own direction tracking (gyro + accelerometer, tilt handled by the phone): recorded alongside, to compare
+      if (e.type === "deviceorientation" && e.alpha != null && e.beta != null && e.gamma != null && now - lastO >= 300) {
+        lastO = now; let h = devHeading(e.alpha, e.beta, e.gamma);
+        if (!isFinite(h)) h = null; // phone lying perfectly flat: no "pointing" direction
+        else if (M.orient.length) { const p = M.orient[M.orient.length - 1][1]; h = p + ((h - p) % 360 + 540) % 360 - 180; } // keep it continuous (no 359 → 0 jumps)
+        if (h != null) M.orient.push([now, Math.round(h * 10) / 10]);
+      }
+      if (now - lastC < 400) return;
       let h = e.webkitCompassHeading; if ((h == null || isNaN(h)) && e.absolute && e.alpha != null) h = 360 - e.alpha;
       if (h == null || isNaN(h)) return;
       lastC = now; M.compass.push([now, Math.round(h)]);
@@ -308,5 +337,5 @@
     return M;
   }
 
-  window.VideoWalk = { motion, plan, open, grab, peek, show, videoTime, profile, rotation, facing, quality, signature, change };
+  window.VideoWalk = { motion, plan, gyroHeadings, devHeading, open, grab, peek, show, videoTime, profile, rotation, facing, quality, signature, change };
 })();
