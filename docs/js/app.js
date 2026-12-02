@@ -51,6 +51,13 @@
     const born = performance.now();
     // ignore the ghost click that follows the tap which opened this dialog (touch → pointerup → click)
     s.addEventListener("click", (e) => { if (performance.now() - born < 400) { if (e.target === s) e.stopImmediatePropagation(); return; } if (e.target === s || e.target.closest("[data-close]")) s.remove(); }, true);
+    // computer: Esc closes the top dialog the same way as clicking outside it (counts as Cancel)
+    const onEsc = (e) => {
+      if (!s.isConnected) return document.removeEventListener("keydown", onEsc);
+      const all = document.querySelectorAll(".scrim");
+      if (e.key === "Escape" && all[all.length - 1] === s && performance.now() - born >= 400) { e.preventDefault(); e.stopPropagation(); s.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
+    };
+    document.addEventListener("keydown", onEsc);
     return s;
   }
   // Forms with text fields: on phones the on-screen keyboard covers the bottom of the screen, so these
@@ -577,7 +584,7 @@
       if (w) items.push(`<button class="menu-item" data-a="export">${I.share}<span>Save this walk<small>One file with the drawing, capture points and photos → the job's OneDrive folder</small></span></button>`);
       const bkd = w && !w.sample && Store.backedUp(w, ctx.count(w.id));
       if (w && !w.sample && bkd && w.exportedOriginals) items.push(`<button class="menu-item" data-a="droporig">${I.trash}<span>Free up space: remove originals<small>Keeps the photos for viewing; full-size originals stay in the walk saved to OneDrive</small></span></button>`);
-      if (w && !w.sample && bkd) items.push(`<button class="menu-item" data-a="removewalk">${I.trash}<span>Free up space: remove walk from this phone<small>It's saved to OneDrive — open it again anytime</small></span></button>`);
+      if (w && !w.sample && bkd) items.push(`<button class="menu-item" data-a="removewalk">${I.trash}<span>Free up space: remove walk from this phone<small>It's already saved (OneDrive or a walk file) — open it again anytime</small></span></button>`);
       items.push(`<button class="menu-item" data-a="import">${I.file}<span>Open a walk file<small>Add a walk someone shared</small></span></button>`);
       if (w && !w.sample) items.push(`<button class="menu-item" data-a="delwalk" style="color:var(--danger)">${I.trash}<span>Delete this walk<small>${walkLabel(w, done)} · ${ctx.count(w.id)} capture points with photos</small></span></button>`);
       if (ctx.editable) items.push(`<button class="menu-item" data-a="scale">${I.fit}<span>Drawing scale<small>${sheet.scale ? esc(sheet.scale.label) : "Not set — path walks need it"}</small></span></button>`);
@@ -1577,7 +1584,7 @@
       </div></div>`;
     let gal = null;
     const pano = !shot ? (gal = gallery(document.getElementById("panoHost"), here, 0), { yaw: 0, pitch: 0, hfov: 100, viewer: null, destroy() { gal.destroy(); } })
-      : createPano(document.getElementById("panoHost"), { src: shot.url, preview: shot.previewUrl, nadir: Store.nadirPatch(), yaw: norm(startHeading - off + 180) - 180, hfov: startHfov,
+      : createPano(document.getElementById("panoHost"), { src: shot.url, preview: shot.previewUrl, keys: false, nadir: Store.nadirPatch(), yaw: norm(startHeading - off + 180) - 180, hfov: startHfov,
       onLoad: (api, low) => { if (low) { const n = document.createElement("div"); n.className = "offline-note"; n.textContent = "Offline — showing low-res copy"; $app.querySelector(".viewer").appendChild(n); } } });
     const heading = () => norm(pano.yaw + off);
     // logo patch: get the next and previous photos ready in the background, so ‹ › stays instant
@@ -1624,7 +1631,12 @@
     const step = (d) => { const p = seq[i + d]; if (!p) return; memory.savedHeading = { heading: frames ? frameBearing(i + d) : heading(), hfov: pano.hfov }; go(`${ctx.base}/v/${walk.id}/${p.id}`, true); };
     document.getElementById("prev").onclick = () => step(-1);
     document.getElementById("next").onclick = () => step(1);
-    const onKey = (e) => { if (e.key === "ArrowLeft" && e.shiftKey) step(-1); if (e.key === "ArrowRight" && e.shiftKey) step(1); if (e.key === "Escape") go(`${ctx.base}?w=${walk.id}`); };
+    // computer: ← → step through the photos (drag with the mouse to look around), Esc closes the viewer
+    const onKey = (e) => {
+      if (document.querySelector(".scrim") || /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) return;
+      if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); } if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+      if (e.key === "Escape") { const ov = $app.querySelector(".g-overlay"); if (ov) return ov.remove(); go(`${ctx.base}?w=${walk.id}`); }
+    };
     window.addEventListener("keydown", onKey);
     $app.querySelectorAll(".v-dates .glass-btn").forEach((b) => b.onclick = () => {
       if (b.dataset.w === walk.id) return;

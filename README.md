@@ -241,6 +241,7 @@ Run from `tools/` (needs Python 3 with Pillow, Node 18+ and Playwright):
 python3 make_testset.py                       # synthetic X4-style photos + tap log
 node test_match.js                            # 22 unit checks: EXIF, matching, zip
 node test_scale.js                            # 11 checks: reading drawing scales, path placement with the scale
+node e2e_desktop.js http://localhost:8771/ <outdir>         # computer viewing: pointer cursor, ← → keys, Esc, mouse look, timeline, compare
 node test_zipblob.js                          # walk files with 300 MB entries
 node devserver.mjs 8771 &                     # serves docs/ like GitHub Pages (blank Microsoft IDs; --real-ms keeps them)
 node smoke.js http://localhost:8771/ <outdir>               # click through every screen; ANY error or missing file fails

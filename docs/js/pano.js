@@ -66,7 +66,7 @@
         type: "equirectangular", panorama: src, autoLoad: true, showControls: false, compass: false,
         yaw: opt.yaw || 0, pitch: opt.pitch || 0, hfov: opt.hfov || 100, minHfov: 35, maxHfov: 120,
         northOffset: 0, friction: 0.18, mouseZoom: true, draggable: true, showFullscreenCtrl: false,
-        keyboardZoom: true, crossOrigin: "anonymous", backgroundColor: [0.04, 0.06, 0.08], disableKeyboardCtrl: !!opt.compact
+        keyboardZoom: true, crossOrigin: "anonymous", backgroundColor: [0.04, 0.06, 0.08], disableKeyboardCtrl: !!opt.compact || opt.keys === false
       });
       viewer.on("load", () => {
         if (destroyed) return;
