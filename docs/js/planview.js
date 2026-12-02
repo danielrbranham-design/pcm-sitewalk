@@ -239,7 +239,10 @@
         el.classList.add("dragging");
       });
       el.addEventListener("pointermove", (e) => {
-        if (!this.pointers.has(e.pointerId)) return;
+        if (!this.pointers.has(e.pointerId)) { // mouse just hovering: a pointing hand over anything you can click (dots, path frames)
+          if (e.pointerType === "mouse" && !e.buttons) { const [x, y] = pos(e); const c = this.hit(x, y); const cur = c ? "pointer" : ""; if (el.style.cursor !== cur) el.style.cursor = cur; }
+          return;
+        }
         this.pointers.set(e.pointerId, pos(e));
         if (this.pointers.size >= 2 && pinch) {
           const [a, b] = [...this.pointers.values()];

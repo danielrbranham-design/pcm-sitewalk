@@ -26,12 +26,22 @@
   <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-828x1792.png">
   <link rel="apple-touch-startup-image" media="screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="icons/splash/splash-1242x2208.png">
   <link rel="apple-touch-startup-image" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="icons/splash/splash-750x1334.png">
+  <style>
+    /* Loading screen — inline so it can never show unstyled. Same picture as the iPhone launch screen. In a browser tab
+       it appears only if loading takes a moment (no flash on a fast open). */
+    .boot { position: fixed; inset: 0; z-index: 50; background: #fff; display: flex; flex-direction: column; align-items: center; padding-top: calc(40vh - 26.15vw); font-family: Inter, -apple-system, system-ui, sans-serif; }
+    .boot img { width: 40vw; height: auto; }
+    .boot b { margin-top: 6.2vw; font-size: 6.2vw; font-weight: 600; color: #0e4b8d; letter-spacing: -0.01em; }
+    @media (min-width: 640px) { .boot { padding-top: calc(40vh - 110px); } .boot img { width: 168px; } .boot b { margin-top: 22px; font-size: 26px; } }
+    @media (display-mode: browser) { .boot { animation: bootin .2s .4s both; } }
+    @keyframes bootin { from { opacity: 0; } }
+  </style>
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="vendor/pannellum/pannellum.css">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <div id="app"><div class="boot" aria-label="Loading"><img src="brand/pcm-logo.png" alt="Paulson-Cheek Mechanical"><b>SiteWalk 360</b></div></div>
+  <div id="app"><div class="boot" aria-label="Loading"><img src="brand/pcm-logo.png" alt="Paulson-Cheek Mechanical" width="168" height="220"><b>SiteWalk 360</b></div></div>
   <noscript>This demo needs JavaScript.</noscript>
   <script src="config.js"></script>
   <script src="vendor/pannellum/pannellum.js"></script>

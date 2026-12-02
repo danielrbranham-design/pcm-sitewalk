@@ -41,6 +41,8 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   for (const [x, y] of [[500, 700], [1100, 700], [1700, 900]]) { const s = await toScreen(x, y); await p.touchscreen.tap(s[0], s[1]); await p.waitForTimeout(250); }
   await tap(".pill-btn.accent"); await p.waitForSelector("#startWalk"); const sid = p.url().split("/s/")[1].split("?")[0];
   ok(await ev(async (s) => (await Store.sheet(s)).points.length === 3, sid), "new job → drawing → 3 capture points saved");
+  await p.waitForFunction(() => { const b = document.querySelector(".save-light"); return b && !b.hidden && b.classList.contains("none"); }, null, { timeout: 10000 });
+  ok(true, "no walks yet → plain grey cloud (no “saved” check before anything has been saved)");
   clean("project, add drawing, capture point editor");
   // the three walk types
   await tap("#startWalk"); await p.waitForSelector(".mode-opt"); await tap(".mode-more summary"); await p.waitForTimeout(300); await close();

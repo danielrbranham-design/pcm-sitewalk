@@ -1654,10 +1654,17 @@
     const tlBtn = document.getElementById("tlBtn");
     if (tlBtn) tlBtn.onclick = () => {
       const list = done.filter((w2) => ctx.has(w2.id, pointId)).slice().reverse();
-      const thumb = (w2) => { const s3 = ctx.shots.get(w2.id).get(pointId); const ph = ctx.photos.get(w2.id).get(pointId); return (s3 && s3.previewUrl) || (ph && ph[0] && ph[0].previewUrl) || ""; };
+      // each date's picture: a normal-looking slice of its 360 facing the same way you're looking now (not the whole warped panorama)
+      const thumb = (w2) => {
+        const s3 = ctx.shots.get(w2.id).get(pointId), ph = ctx.photos.get(w2.id).get(pointId);
+        if (!s3 || !s3.previewUrl) return ph && ph[0] && ph[0].previewUrl ? `background-image:url('${ph[0].previewUrl}')` : "";
+        const o2 = s3.align != null ? s3.align : headingOffset(sheet, w2, pointId, s3);
+        const f = (norm(heading() - o2 + 180) + 360) % 360 / 360; // where that direction sits across the panorama (0..1)
+        return `background-image:url('${s3.previewUrl}');background-size:400% auto;background-repeat:repeat-x;background-position:${((4 * f - 0.5) / 3 * 100).toFixed(2)}% 50%`;
+      };
       const ov = document.createElement("div"); ov.className = "g-overlay tl-overlay";
       ov.innerHTML = `<div class="g-top"><button class="glass-btn" id="tlClose" aria-label="Close timeline">${I.close}</button><b>${esc(point.label)} · every date</b></div>
-        <div class="tl-list">${list.map((w2) => `<button class="tl-item${w2.id === walk.id ? " on" : ""}" data-w="${w2.id}"><span class="tl-img" style="background-image:url('${thumb(w2)}')"></span><span class="tl-date">${walkLabel(w2, done)}${w2.id === walk.id ? " · viewing" : ""}</span></button>`).join("")}</div>`;
+        <div class="tl-list">${list.map((w2) => `<button class="tl-item${w2.id === walk.id ? " on" : ""}" data-w="${w2.id}"><span class="tl-img" style="${thumb(w2)}"></span><span class="tl-date">${walkLabel(w2, done)}${w2.id === walk.id ? " · viewing" : ""}</span></button>`).join("")}</div>`;
       $app.querySelector(".viewer").appendChild(ov);
       ov.querySelector("#tlClose").onclick = () => ov.remove();
       ov.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => {
@@ -1958,11 +1965,12 @@
 
   // ---------- SAVE-STATUS LIGHT: one signal for "is everything saved to OneDrive?" ----------
   //   green ✓ = every walk saved · blue spinning = saving now · amber + number = walks only on this phone · amber ! = a problem
-  const light = { show: false, pending: [], busy: false, label: "", pct: null, err: "" };
+  const light = { show: false, pending: [], walks: 0, busy: false, label: "", pct: null, err: "" };
   const L_CLOUD = '<path d="M7 18.5a4.5 4.5 0 0 1-.7-8.95A6 6 0 0 1 17.8 9a4.2 4.2 0 0 1-.3 9.5z"/>';
   function paintLight() {
-    const n = light.pending.length, st = light.busy ? "busy" : n ? "wait" : light.err ? "warn" : "ok";
-    const say = st === "busy" ? `Saving ${light.label} to OneDrive${light.pct != null ? ` (${light.pct}%)` : ""}` : st === "wait" ? `${n} walk${n > 1 ? "s" : ""} not saved yet` : st === "warn" ? "Saving problem — tap for details" : "Everything is saved";
+    // green check only when there ARE walks and every one is saved; no walks yet = plain grey cloud (nothing to claim)
+    const n = light.pending.length, st = light.busy ? "busy" : n ? "wait" : light.err ? "warn" : light.walks ? "ok" : "none";
+    const say = st === "busy" ? `Saving ${light.label} to OneDrive${light.pct != null ? ` (${light.pct}%)` : ""}` : st === "wait" ? `${n} walk${n > 1 ? "s" : ""} not saved yet` : st === "warn" ? "Saving problem — tap for details" : st === "none" ? "No walks to save yet" : "Every walk is saved";
     const mark = st === "busy" ? '<path class="spin" d="M12 10.5a2.5 2.5 0 1 0 2.4 1.8" />' : st === "ok" ? '<path d="M9.3 13.6l1.9 1.9 3.6-3.9"/>' : st === "warn" ? '<path d="M12 10.5v3M12 16h.01"/>' : "";
     document.querySelectorAll(".save-light").forEach((b) => {
       b.hidden = !light.show; b.className = "save-light " + st; b.setAttribute("aria-label", say); b.title = say;
@@ -1971,15 +1979,16 @@
   }
   function lightBusy(label, pct) { light.busy = true; light.label = label; light.pct = pct; light.err = ""; paintLight(); }
   async function updateLight() {
-    const pend = []; let own = false;
+    const pend = []; let own = false, walks = 0;
     for (const p of await Store.projects()) {
       if (p.sample) continue; own = true;
       for (const sh of await Store.sheets(p.id)) for (const w of await Store.walks(sh.id)) {
         if (w.status !== "done") continue;
+        walks++;
         if (Store.backedUp(w, (await Store.rawShots(w.id)).length) === false) pend.push({ p, sh, w });
       }
     }
-    light.pending = pend; light.show = own; paintLight();
+    light.pending = pend; light.walks = walks; light.show = own; paintLight();
   }
   let lightT = null;
   const lightSoon = () => { clearTimeout(lightT); lightT = setTimeout(() => updateLight().catch(() => {}), 250); };
@@ -1996,7 +2005,7 @@
       ${light.err ? `<div class="notice" style="margin-bottom:10px">${esc(light.err)}</div>` : ""}
       ${n ? `<p class="card-meta" style="margin-bottom:8px">${n} walk${n > 1 ? "s are" : " is"} only on this phone so far. Tap one to save it now.</p>
         <div class="jf-list">${light.pending.map((x, i) => `<button class="jf-item" data-i="${i}">${I.walk}<div class="grow"><b>${esc(x.sh.number)} · ${fmtDate(x.w.date)}</b><small>${esc(x.p.name)}${x.p.oneDrive || x.p.sample ? "" : " · no job folder picked yet"}</small></div><span class="jf-badge warn">Save</span></button>`).join("")}</div>`
-        : light.busy ? "" : `<p>✓ Every walk on this phone is saved.</p>`}
+        : light.busy ? "" : light.walks ? `<p>✓ Every walk on this phone is saved.</p>` : `<p>No walks yet. Finished walks show up here until they're saved.</p>`}
       ${why ? `<p class="card-meta" style="margin-top:10px">${why}</p>` : ""}
       <button class="btn" style="width:100%;margin-top:12px" data-close>Close</button>`, "Saving status");
     s.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { const x = light.pending[+b.dataset.i]; s.remove(); go(`#/p/${x.p.id}/s/${x.sh.id}?w=${x.w.id}&backup=1`); }));
