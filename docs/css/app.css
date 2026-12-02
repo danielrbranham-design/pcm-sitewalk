@@ -551,3 +551,12 @@ body.inst-test::after { content: "TEST COPY"; position: fixed; top: calc(var(--s
 @media (min-width: 700px) { .home-actions { max-width: 480px; } }
 .card.promo + .card, .card.promo + .section-title { margin-top: 16px; }
 .mode-tag.test { background: #6b7682; }
+
+/* Opening: the same picture as the iPhone launch screen while the app loads, then the first screen fades in */
+.boot { position: fixed; inset: 0; z-index: 50; background: #fff; display: flex; flex-direction: column; align-items: center; padding-top: calc(40vh - 26.15vw); }
+.boot img { width: 40vw; height: auto; }
+.boot b { margin-top: 6.2vw; font-size: 6.2vw; font-weight: 600; color: var(--brand-navy, #0e4b8d); letter-spacing: -0.01em; }
+@media (min-width: 640px) { .boot { padding-top: calc(40vh - 110px); } .boot img { width: 168px; } .boot b { margin-top: 22px; font-size: 26px; } }
+.app-in > * { animation: appin .3s ease-out both; }
+@keyframes appin { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .app-in > * { animation: none; } }

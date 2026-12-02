@@ -2363,7 +2363,9 @@
     Shared.onChange((pid, what) => { if (what === "error" && Shared.lastError) { toast("Team setup not updated yet: " + Shared.lastError + " — will retry.", 5000); Shared.lastError = ""; } });
     window.addEventListener("online", async () => { for (const p of await Store.projects()) if (p.shared && p.shared.dirty) Shared.schedule(p.id, 500); setTimeout(autoUpload, 2000); });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") setTimeout(autoUpload, 2500); });
+    $app.classList.add("app-in"); // first screen fades in (once; later screens switch instantly)
     await route();
+    setTimeout(() => $app.classList.remove("app-in"), 700);
     setTimeout(autoUpload, 3000); // anything finished but not backed up yet
     if ("serviceWorker" in navigator && location.protocol !== "file:" && !EMBEDDED) {
       // a new version finished downloading in the background → switch to it now (not in the middle of a walk or an import)

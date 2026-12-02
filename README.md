@@ -315,4 +315,5 @@ node e2e_path.js http://localhost:8771/ <outdir>            # path walk (test): 
   - `imageio.js`: photo and drawing import
   - `exif.js`, `match.js`, `zip.js`: pure modules, unit-tested in Node
 - `tools/` holds the sample-data generators, the test set, the tests, `devserver.mjs` and `publish_test.sh` (the test copy).
+- Opening screen: iPhone launch images in `docs/icons/splash/` (PCM logo + "SiteWalk 360" on white), made by `python3 tools/make_splash.py`, which also prints the `<link>` tags for `docs/index.html`. The page shows the same picture while it loads, and the first screen fades in once (0.3 s, no added wait).
 - Vendored libraries: Pannellum 2.5.6 (MIT), PDF.js 3.11 (Apache-2.0) and MSAL 2.39 (MIT). Nothing loads from a CDN.
