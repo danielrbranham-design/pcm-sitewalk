@@ -310,12 +310,12 @@
       <div class="section-title">Drawings</div>
       <div class="grid">${rows.join("") || `<div class="card empty-card"><b>No drawings yet.</b><p class="card-meta">Add a drawing (image or PDF — each PDF page becomes its own drawing).</p></div>`}</div>
       ${p.sample ? "" : `<div class="btn-row" style="margin-top:14px"><label class="btn primary" style="cursor:pointer">${I.upload} Add drawing<input type="file" id="addDwg" accept="image/*,application/pdf,.pdf" hidden></label></div>`}
-      <div class="section-title">Offline</div>
+      ${p.sample ? `<div class="section-title">Offline</div>
       <div class="card" style="padding:14px 16px"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-        <div style="flex:1;min-width:200px"><b>Save this project for weak signal</b><p class="card-meta" style="margin-top:2px" id="offMsg">${p.sample ? "Download the full-res sample 360s so they open with no signal." : "Your own drawings and photos are already stored on this device."}</p>
+        <div style="flex:1;min-width:200px"><b>Save this sample for weak signal</b><p class="card-meta" style="margin-top:2px" id="offMsg">Download the full-res sample 360s so they open with no signal.</p>
         <div class="progress" id="offBar" hidden><i></i></div></div>
-        ${p.sample ? `<button class="btn navy" id="offBtn">${I.dl} Save for offline</button>` : ""}</div></div>
-      ${p.sample ? "" : `<div class="section-title">Danger zone</div><button class="btn danger" id="delProj">${I.trash} ${p.shared ? "Remove project from this phone" : "Delete project"}</button>`}
+        <button class="btn navy" id="offBtn">${I.dl} Save for offline</button></div></div>` : ""}
+      ${p.sample ? "" : `<div class="section-title">Manage project</div><button class="btn danger" id="delProj">${I.trash} ${p.shared ? "Remove project from this phone" : "Delete project"}</button>`}
     `, { back: "#/" });
     if (!p.sample) {
       document.getElementById("editProj").onclick = () => projectDialog(p);
