@@ -44,7 +44,23 @@
   }
   const get = (store, key) => tx([store], "readonly", (t) => req(t.objectStore(store).get(key)));
   const all = (store, index, key) => tx([store], "readonly", (t) => { const s = t.objectStore(store); return req(index ? s.index(index).getAll(key) : s.getAll()); });
-  const put = (store, v) => tx([store], "readwrite", (t) => req(t.objectStore(store).put(v)));
+  // iPhone Safari quirk: re-saving a record whose pictures (Blobs) were read back from this same storage can fail with
+  // "Error preparing Blob/File data to be stored in object store" (often after the app was in the background). Then copy
+  // the pictures into fresh in-memory Blobs and save again — same bytes, and Safari accepts those.
+  async function freshBlobs(v) {
+    const out = { ...v };
+    for (const [k, x] of Object.entries(v)) if (x instanceof Blob) {
+      try { out[k] = new Blob([await x.arrayBuffer()], { type: x.type }); }
+      catch (e) { throw new Error("This phone's copy of a picture can't be read anymore. Close the app fully and reopen it, then try again."); }
+    }
+    return out;
+  }
+  const hasBlob = (v) => v && typeof v === "object" && Object.values(v).some((x) => x instanceof Blob);
+  const put1 = (store, v) => tx([store], "readwrite", (t) => req(t.objectStore(store).put(v)));
+  const put = async (store, v) => {
+    try { return await put1(store, v); }
+    catch (e) { if (!hasBlob(v) || /quota|full/i.test(String(e && (e.name + " " + e.message)))) throw e; return put1(store, await freshBlobs(v)); }
+  };
   const del = (store, key) => tx([store], "readwrite", (t) => req(t.objectStore(store).delete(key)));
 
   function blobUrl(key, blob) {
@@ -193,10 +209,14 @@
     /** Remove full-size originals from this phone (they live in the saved walk file). kind: only that kind ("360"), or all. Returns count. */
     async dropOriginals(walkId, kind) {
       const list = (await this.rawShots(walkId)).filter((s) => s.originalBlob && (!kind || (s.kind || "360") === kind));
-      await tx(["shots"], "readwrite", (t) => { for (const s of list) t.objectStore("shots").put({ ...s, originalBlob: undefined, originalRemoved: true }); });
+      const go = (l) => tx(["shots"], "readwrite", (t) => { for (const s of l) t.objectStore("shots").put({ ...s, originalBlob: undefined, originalRemoved: true }); });
+      try { await go(list); } catch (e) { await go(await Promise.all(list.map((x) => freshBlobs({ ...x, originalBlob: undefined })))); } // iPhone quirk, see put()
       return list.length;
     },
-    async putShotsRaw(walkId, list) { await tx(["shots"], "readwrite", (t) => { for (const s of list) t.objectStore("shots").put({ ...s, walkId, updatedAt: now() }); }); },
+    async putShotsRaw(walkId, list) {
+      const go = (l) => tx(["shots"], "readwrite", (t) => { for (const s of l) t.objectStore("shots").put({ ...s, walkId, updatedAt: now() }); });
+      try { await go(list); } catch (e) { if (/quota|full/i.test(String(e && (e.name + " " + e.message)))) throw e; await go(await Promise.all(list.map((x) => (hasBlob(x) ? freshBlobs(x) : x)))); } // same iPhone quirk as put()
+    },
     async patchShot(id, patch) { const r = await get("shots", id); if (r) { await this.saveShot({ ...r, ...patch }); await this.touchWalk(r.walkId); } },
     async deleteWalk(id) {
       const w = await get("walks", id); if (!w) return;

@@ -104,9 +104,13 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   await p.waitForSelector("#here"); await tap("#here"); await p.waitForTimeout(300); await tap("#here"); await p.waitForTimeout(400); // recording, then L2-01
   await tap("#zFit"); await p.waitForTimeout(700); const q = await toScreen(1200, 800); await p.touchscreen.tap(q[0], q[1]); await p.waitForSelector('[data-k="add"]'); await p.waitForTimeout(450);
   ok((await p.textContent(".sheet")).includes("Add a capture point here?"), "tap an empty spot during the walk → “Add a capture point here?”");
+  // simulate the iPhone Safari quirk: re-saving pictures read back from storage fails once with "Error preparing Blob/File data"
+  await ev(() => { const orig = IDBObjectStore.prototype.put; let failed = false;
+    IDBObjectStore.prototype.put = function (v, k) { if (!failed && v && Object.values(v).some((x) => x instanceof Blob)) { failed = true; throw new DOMException("Error preparing Blob/File data to be stored in object store", "UnknownError"); } return orig.call(this, v, k); }; });
   await tap('[data-k="add"]'); await p.waitForTimeout(600);
   const add = await ev(async () => { const s = await Store.sheet("cs"); const w = (await Store.walks("cs"))[0]; return { pts: s.points.map((x) => x.label), taps: w.taps.map((t) => s.points.find((x) => x.id === t.pointId).label), here: document.getElementById("here").textContent }; });
   ok(add.pts.join() === "L2-01,L2-03,L2-02" && add.taps.join() === "L2-01,L2-03" && add.here.includes("L2-02"), `new capture point L2-03 added where you are, logged, then on to L2-02 (${add.pts.join(", ")})`);
+  ok(!(await p.$$eval(".toast", (t) => t.map((x) => x.textContent).join(" "))).includes("Couldn't save"), "iPhone storage quirk (“Error preparing Blob/File data”) → saved anyway, no error");
   console.log("Ending a walk where nothing was captured");
   await ev(async () => { const img = await (await fetch("data/m102/plan-md.jpg")).blob();
     await Store.saveSheet({ id: "es", projectId: "pw", number: "M-105", name: "Level 5", prefix: "L5", w: 2400, h: 1600, mdW: 2400, planBlob: img, planMdBlob: img, thumbBlob: img,
