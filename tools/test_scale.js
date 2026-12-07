@@ -51,4 +51,9 @@ ok(Math.max(...xs) <= B.x + 5 && good.frames[good.frames.length - 1] && Math.hyp
   ok(!V.doorExits(taps, door, (id) => P[id], steps, [{ type: "back-skip", pointId: "D", t: 25000 }]).some((t) => t.virtual), "“Left another way” → nothing added");
   const fr = V.plan(ex, { start: 0, end: 41000 }, (id) => P[id], 2, { steps, gyro: [], compass: [] }).frames;
   ok(fr.filter((f) => f.kind === "360").length === 4 && !fr.some((f) => f.x > 150 && f.y > 20 && f.t > 20000 && f.t < 40000 && f.x < 380 && f.y < 180), "photos after the room go out through the door, not across the room's wall"); }
+// lining the video up: the office-trailer walk (X4 0.5 s timelapse, 220 frames at 29.97 fps; X4 started ~2.4 s before the tap)
+{ const g = V.syncGuess(107.688, 7.340667);
+  ok(g.snapped && Math.abs(g.scale - 14.985) < 0.01 && Math.abs(g.offset - 2.4) <= 0.2, `X4 timelapse: speed snapped to ${g.scale}× (taps alone gave 14.67×) and the camera's ${g.offset} s head start found`);
+  const n = V.syncGuess(200, 20); ok(n.scale === 10 && n.offset === 0, "camera started right on the tap → no shift");
+  const odd = V.syncGuess(100, 6.0); ok(!odd.snapped && Math.abs(odd.scale - 100 / 6.0) < 1e-9, "not a standard speed → keeps the speed measured from the taps"); }
 console.log(`\n${n} checks passed`);

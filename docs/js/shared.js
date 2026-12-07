@@ -15,7 +15,7 @@
 
   async function rawProject(id) { return Store._get("projects", id); }
   async function putProject(rec) { await Store._put("projects", rec); } // no "edited" bump: sync bookkeeping only
-  async function rawSheets(pid) { return Store._all("sheets", "project", pid); }
+  async function rawSheets(pid) { return Store._allSheets("project", pid); }
   async function who() { const u = await MS.user().catch(() => null); return u ? (u.name || u.username || "") : ""; }
 
   const Shared = {
@@ -63,7 +63,7 @@
           const get = (name) => MS.item(dest.driveId, data._setupId, name).then((it) => { if (!it) throw new Error("A drawing is missing from the job's setup folder"); return MS.download(it, dest.driveId); });
           rec.planBlob = await get(r.files.plan); rec.planMdBlob = await get(r.files.planMd); rec.thumbBlob = await get(r.files.thumb);
         }
-        await Store._put("sheets", rec); changed = true;
+        await Store._putSheet(rec); changed = true;
       }
       return { changed, kept };
     },
@@ -92,7 +92,7 @@
           await MS.putFile(dest.driveId, setupDir.id, files.planMd, s.planMdBlob || s.planBlob);
           await MS.putFile(dest.driveId, setupDir.id, files.thumb, s.thumbBlob);
           s.remoteFiles = files;
-          await Store._put("sheets", { ...s, remoteFiles: files });
+          await Store._putSheet({ ...s, remoteFiles: files });
         }
         const by = await who();
         const prev = (remote && remote.data) || {};

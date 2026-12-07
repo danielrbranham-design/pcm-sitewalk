@@ -126,6 +126,25 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const tl = await ev(async () => { const s = await Store.sheet("rs"); const w = (await Store.walks("rs")).find((x) => x.status === "active"); return w.taps.map((t) => s.points.find((x) => x.id === t.pointId).label).join(); });
   ok(tl === "L6-01,L6-02,L6-03,L6-02", `the doorway is logged going in and coming out (${tl})`);
 
+  console.log("Marking several doorways on iPhone (Safari refuses to re-save pictures)");
+  for (const legacy of [false, true]) {
+    const sid = legacy ? "ls" : "ns";
+    await ev(async ([sid, legacy]) => { const img = await (await fetch("data/m102/plan-md.jpg")).blob();
+      const rec = { id: sid, projectId: "pw", number: legacy ? "M-108" : "M-107", name: "Doors", prefix: "L7", w: 2400, h: 1600, mdW: 2400, planBlob: img, planMdBlob: img, thumbBlob: img,
+        points: [0, 1, 2].map((i) => ({ id: sid + i, label: "L7-0" + (i + 1), x: 500 + i * 600, y: 800 })), heading: { mode: "travel", offset: 0 } };
+      if (legacy) await Store._put("sheets", rec); else await Store.saveSheet(rec); }, [sid, legacy]); // legacy = pictures stored inside the drawing record (before 2.15.2)
+    await p.goto(`${base}#/p/pw/s/${sid}/edit`); await p.waitForSelector("#addMode"); await p.waitForTimeout(900);
+    // like iPhone Safari: re-saving pictures read back from storage fails — every time for a new-format drawing, once for an older one (it gets moved over)
+    await ev((legacy) => { const orig = IDBObjectStore.prototype.put; let n = 0; window.__blobPuts = 0;
+      IDBObjectStore.prototype.put = function (v, k) { if (v && Object.values(v).some((x) => x instanceof Blob)) { window.__blobPuts++; if (!legacy || n++ === 0) throw new DOMException("Error preparing Blob/File data to be stored in object store", "UnknownError"); } return orig.call(this, v, k); }; }, legacy);
+    for (const i of [0, 1, 2]) { const q3 = await toScreen(500 + i * 600, 800); await p.touchscreen.tap(q3[0], q3[1]); await p.waitForSelector("#pDoor"); await p.waitForTimeout(300); await tap("#pDoor"); await p.waitForTimeout(400); }
+    await tap(".ed-done"); await p.waitForTimeout(1200);
+    const res = await ev(async (sid) => { const s = await Store.rawSheet(sid); return { doors: s.points.filter((x) => x.door).length, pics: !!s.planBlob, puts: window.__blobPuts }; }, sid);
+    const toasts = await p.$$eval(".toast", (t) => t.map((x) => x.textContent).join(" "));
+    ok(res.doors === 3 && res.pics && !/Couldn't save/.test(toasts), `${legacy ? "older drawing" : "drawing"}: 3 doorways marked → all 3 saved, drawing intact (${res.puts} picture save${res.puts === 1 ? "" : "s"} attempted)`);
+    await p.reload(); await p.waitForTimeout(800);
+  }
+
   console.log("Ending a walk where nothing was captured");
   await ev(async () => { const img = await (await fetch("data/m102/plan-md.jpg")).blob();
     await Store.saveSheet({ id: "es", projectId: "pw", number: "M-105", name: "Level 5", prefix: "L5", w: 2400, h: 1600, mdW: 2400, planBlob: img, planMdBlob: img, thumbBlob: img,

@@ -6,7 +6,7 @@
      shot    {id,walkId,pointId,url,previewUrl,takenAt,name,align,sample}                                   */
 (function () {
   const INST = (window.APP_CONFIG || {}).instance || "";
-  const DBN = "pcm-sitewalk-v2" + (INST ? "-" + INST : ""), VER = 1; // the test copy keeps its own data
+  const DBN = "pcm-sitewalk-v2" + (INST ? "-" + INST : ""), VER = 2; // the test copy keeps its own data
   let dbp = null, SAMPLE = null;
   const urlCache = new Map();
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -16,15 +16,16 @@
     if (!dbp) dbp = new Promise((res, rej) => {
       const r = indexedDB.open(DBN, VER);
       r.onupgradeneeded = () => {
-        const d = r.result;
-        d.createObjectStore("projects", { keyPath: "id" });
-        d.createObjectStore("sheets", { keyPath: "id" }).createIndex("project", "projectId");
-        d.createObjectStore("walks", { keyPath: "id" }).createIndex("sheet", "sheetId");
-        d.createObjectStore("shots", { keyPath: "id" }).createIndex("walk", "walkId");
-        d.createObjectStore("outbox", { keyPath: "key" });
-        d.createObjectStore("kv");
+        const d = r.result, has = (n) => d.objectStoreNames.contains(n);
+        if (!has("projects")) d.createObjectStore("projects", { keyPath: "id" });
+        if (!has("sheets")) d.createObjectStore("sheets", { keyPath: "id" }).createIndex("project", "projectId");
+        if (!has("walks")) d.createObjectStore("walks", { keyPath: "id" }).createIndex("sheet", "sheetId");
+        if (!has("shots")) d.createObjectStore("shots", { keyPath: "id" }).createIndex("walk", "walkId");
+        if (!has("outbox")) d.createObjectStore("outbox", { keyPath: "key" });
+        if (!has("kv")) d.createObjectStore("kv");
+        if (!has("sheetfiles")) d.createObjectStore("sheetfiles", { keyPath: "id" }); // v2: a drawing's pictures, kept apart from its capture points
       };
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => { const d = r.result; d.onversionchange = () => d.close(); res(d); }; // a newer version of the app is opening: let it upgrade
       r.onerror = () => rej(r.error || new Error("This browser blocked on-device storage (private mode?)."));
       r.onblocked = () => rej(new Error("Close other tabs of this app and reload."));
     });
@@ -62,6 +63,32 @@
     catch (e) { if (!hasBlob(v) || /quota|full/i.test(String(e && (e.name + " " + e.message)))) throw e; return put1(store, await freshBlobs(v)); }
   };
   const del = (store, key) => tx([store], "readwrite", (t) => req(t.objectStore(store).delete(key)));
+
+  // ---- drawings: the pictures live in "sheetfiles", everything else (capture points, scale…) in "sheets" ----
+  // Editing capture points then never re-saves the pictures. iPhone Safari can refuse to re-save pictures it read back
+  // from storage ("Error preparing Blob/File data…"), which made capture point edits fail to save. Older drawings that
+  // still carry their pictures in "sheets" move them over the first time they're saved (and keep working if that fails).
+  const FILES = ["planBlob", "planMdBlob", "thumbBlob"], stored = new WeakSet(); // pictures known to be in sheetfiles already
+  async function withFiles(r) {
+    if (!r || r.deleted || FILES.some((k) => r[k])) return r;
+    const f = await get("sheetfiles", r.id); if (!f) return r;
+    const out = { ...r }; for (const k of FILES) if (f[k]) { out[k] = f[k]; stored.add(f[k]); }
+    return out;
+  }
+  const getSheet = async (id) => withFiles(await get("sheets", id));
+  const allSheets = async (index, key) => Promise.all((await all("sheets", index, key)).map(withFiles));
+  async function putSheet(rec) {
+    const blobs = FILES.filter((k) => rec[k] instanceof Blob);
+    const meta = { ...rec }; for (const k of FILES) delete meta[k];
+    if (!blobs.length || blobs.every((k) => stored.has(rec[k]))) return put("sheets", meta); // pictures unchanged: capture points etc. only
+    try {
+      const prev = (await get("sheetfiles", rec.id)) || {};
+      const f = { ...prev, id: rec.id }; for (const k of blobs) f[k] = rec[k];
+      await put("sheetfiles", f); // new pictures (a drawing added) or moving an older drawing's pictures over
+      for (const k of blobs) stored.add(rec[k]);
+    } catch (e) { return put("sheets", rec); } // couldn't move them: keep the old all-in-one record
+    return put("sheets", meta);
+  }
 
   function blobUrl(key, blob) {
     if (!blob) return null;
@@ -135,15 +162,15 @@
     async sheets(projectId) {
       const s = SAMPLE.sheets.filter((x) => x.projectId === projectId);
       if (s.length) return s;
-      return (await all("sheets", "project", projectId)).filter(live).sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true })).map(nSheet);
+      return (await allSheets("project", projectId)).filter(live).sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true })).map(nSheet);
     },
     async sheet(id) {
       const s = SAMPLE.sheets.find((x) => x.id === id);
       if (s) return s;
-      const r = this.ok ? await get("sheets", id) : null;
+      const r = this.ok ? await getSheet(id) : null;
       return live(r) ? nSheet(r) : null;
     },
-    async rawSheet(id) { return get("sheets", id); },
+    async rawSheet(id) { return getSheet(id); },
     async walks(sheetId) {
       const sw = SAMPLE.walks.filter((w) => w.sheetId === sheetId);
       const mine = this.ok ? (await all("walks", "sheet", sheetId)).filter(live).map((w) => ({ ...w, sample: false })) : [];
@@ -164,8 +191,8 @@
 
     // ---------- writes ----------
     async saveProject(p) { const rec = { ...p, sample: undefined, updatedAt: now() }; await put("projects", rec); return rec; },
-    async saveSheet(rec) { rec = { ...rec, updatedAt: now() }; delete rec.sample; await put("sheets", rec); return rec; },
-    async updateSheet(id, patch) { const r = await get("sheets", id); if (!r) throw new Error("Sheet not found"); return this.saveSheet({ ...r, ...patch }); },
+    async saveSheet(rec) { rec = { ...rec, updatedAt: now() }; delete rec.sample; await putSheet(rec); return rec; },
+    async updateSheet(id, patch) { const r = await getSheet(id); if (!r) throw new Error("Sheet not found"); return this.saveSheet({ ...r, ...patch }); },
     async saveWalk(w, quiet) {
       const rec = { ...w, updatedAt: now() }; delete rec.sample;
       await put("walks", rec);
@@ -231,6 +258,7 @@
       for (const w of ws) await this.deleteWalk(w.id);
       const r = await get("sheets", id);
       await put("sheets", { id, projectId: r && r.projectId, deleted: true, updatedAt: now(), ...(edited ? { editedAt: now() } : {}) });
+      await del("sheetfiles", id).catch(() => {});
      
     },
     async deleteProject(id) {
@@ -239,10 +267,10 @@
      
     },
     async clearAll() {
-      await tx(["projects", "sheets", "walks", "shots", "outbox", "kv"], "readwrite", (t) => { for (const n of ["projects", "sheets", "walks", "shots", "outbox", "kv"]) t.objectStore(n).clear(); });
+      await tx(["projects", "sheets", "sheetfiles", "walks", "shots", "outbox", "kv"], "readwrite", (t) => { for (const n of ["projects", "sheets", "sheetfiles", "walks", "shots", "outbox", "kv"]) t.objectStore(n).clear(); });
     },
     // raw access for sync
-    _get: get, _all: all, _put: put, _del: del, _tx: tx
+    _get: get, _all: all, _put: put, _del: del, _tx: tx, _putSheet: putSheet, _allSheets: allSheets
   };
   window.Store = Store;
 })();

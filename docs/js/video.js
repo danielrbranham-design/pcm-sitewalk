@@ -33,6 +33,22 @@
     }
     return { frames: out.sort((a, b) => a.t - b.t).map((f, i) => ({ ...f, seq: i })), segs };
   }
+  /** Line the video up with the walk. A timelapse plays back at a fixed standard speed (X4 at 0.5 s per frame, 30 fps =
+      15× real time), so snap the speed measured from the taps to the nearest standard one; whatever is left over is
+      seconds the camera ran before "Camera is recording" was tapped (it's started first). The stop is assumed in sync
+      ("press STOP, then tap"). → {scale, offset (real seconds), snapped}. Seen in the field: X4 started 2.4 s early →
+      the old taps-only speed (14.67×) put the first photos ~2 s before the walker got there. */
+  function syncGuess(real, dur) {
+    const raw = real / dur;
+    if (!(raw > 0) || !(dur > 0)) return { scale: raw || 1, offset: 0, snapped: false };
+    const cand = [1];
+    for (const iv of [0.2, 0.25, 0.3, 0.5, 1, 2, 3, 4, 5, 10, 15, 30, 60]) for (const fps of [24, 25, 29.97, 30, 50, 60]) cand.push(iv * fps);
+    let best = null; for (const r of cand) { const e = Math.abs(r - raw) / r; if (!best || e < best.e) best = { r, e }; }
+    if (best.e > 0.04) return { scale: raw, offset: 0, snapped: false }; // not a standard speed: keep the taps-only fit
+    const offset = Math.round((dur * best.r - real) * 10) / 10;
+    if (Math.abs(offset) > 20) return { scale: raw, offset: 0, snapped: false };
+    return { scale: best.r, offset, snapped: true };
+  }
   /** Rooms you walk into through a Doorway capture point and back out of: if the doorway wasn't tapped again on the way
       out, assume you left through it and add it as a (virtual) checkpoint, so photos in between go out the door, not
       through a wall. Timed by your steps, split by distance (room → door vs door → next capture point).
@@ -360,5 +376,5 @@
     return M;
   }
 
-  window.VideoWalk = { motion, plan, doorExits, gyroHeadings, devHeading, open, grab, peek, show, videoTime, profile, rotation, facing, quality, signature, change };
+  window.VideoWalk = { motion, plan, doorExits, syncGuess, gyroHeadings, devHeading, open, grab, peek, show, videoTime, profile, rotation, facing, quality, signature, change };
 })();

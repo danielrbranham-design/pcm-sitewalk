@@ -1105,15 +1105,15 @@
     function lineUp(src, file) {
       const ratio = src.w / src.h;
       if (ratio < 1.9 || ratio > 2.1) { src.close(); box.innerHTML = `<div class="notice"><b>That isn't a 360 video.</b> It's ${src.w}×${src.h}; a 360 export is twice as wide as it is tall. In the Insta360 app, export it as a <b>360° video</b>.</div>`; return; }
-      const real = (rec.end - rec.start) / 1000, scale = real / src.dur;
-      let offset = (walk.video && walk.video.offset) || 0, every = 3, check = 0, tok = 0;
+      const real = (rec.end - rec.start) / 1000, sync = VideoWalk.syncGuess(real, src.dur), scale = sync.scale; // standard timelapse speed + camera head start
+      let offset = walk.video && walk.video.nudged ? walk.video.offset || 0 : sync.offset, nudged = !!(walk.video && walk.video.nudged), every = 3, check = 0, tok = 0;
       const speed = scale > 1.4 ? `timelapse — each second of video covers about ${scale.toFixed(scale < 10 ? 1 : 0)} s of walking` : "normal speed";
-      const warn = scale < 0.85 ? `<div class="notice" style="margin-bottom:10px">The video (${mmss(src.dur)}) is longer than the recorded walk (${mmss(real)}). The camera was probably started before you tapped “Camera is recording”, or stopped after you ended the walk. Use the nudge buttons to line up the first capture point.</div>` : "";
+      const warn = scale < 0.85 && !sync.snapped ? `<div class="notice" style="margin-bottom:10px">The video (${mmss(src.dur)}) is longer than the recorded walk (${mmss(real)}). The camera was probably started before you tapped “Camera is recording”, or stopped after you ended the walk. Use the nudge buttons to line up the first capture point.</div>` : "";
       box.innerHTML = `${warn}<div class="card" style="padding:16px">
           <label class="field"><span>${isPath ? "Photos along your path" : "Photos between capture points"}</span><select id="vEvery"><option value="2">Every 2 seconds of walking</option><option value="3" selected>Every 3 seconds of walking</option><option value="5">Every 5 seconds of walking</option>${isPath ? "" : `<option value="0">None — capture point photos only</option>`}</select></label>
           <p class="card-meta" id="vEst"></p>
           <button class="btn primary big-btn" id="vGo">${I.check} Make the photos</button>
-          <p class="card-meta" style="margin-top:8px">Keep this screen open while it works. Video ${mmss(src.dur)} · walk ${mmss(real)} · ${speed}.</p></div>
+          <p class="card-meta" style="margin-top:8px">Keep this screen open while it works. Video ${mmss(src.dur)} · walk ${mmss(real)} · ${speed}.${sync.snapped && Math.abs(sync.offset) >= 0.5 ? ` The camera started about ${Math.abs(sync.offset).toFixed(1)} s ${sync.offset > 0 ? "before" : "after"} you tapped “Camera is recording” — lined up automatically.` : ""}</p></div>
         <div class="card" style="padding:16px;margin-top:12px">
           <b>Optional: check the timing</b>
           <p class="card-meta" style="margin:4px 0 10px">Most walks need no change. Looking forward from where you tapped <b id="vLbl"></b>:</p>
@@ -1132,17 +1132,18 @@
       const show = async () => {
         const my = ++tok; load.hidden = false;
         box.querySelector("#vLbl").textContent = label(taps[check].pointId);
-        box.querySelector("#vOff").textContent = offset ? `${offset > 0 ? "+" : "−"}${Math.abs(offset)} s` : "on time";
+        const o = Math.round(offset * 10) / 10;
+        box.querySelector("#vOff").textContent = (o ? `${o > 0 ? "+" : "−"}${Math.abs(o)} s` : "on time") + (!nudged && sync.snapped && o ? " (auto)" : "");
         try { await VideoWalk.show(src, VideoWalk.videoTime(taps[check].t, rec, scale, offset)); if (my === tok) load.hidden = true; }
         catch (err) { if (my === tok) load.textContent = err.message || "Couldn't read that frame"; }
       };
       box.querySelectorAll(".vi-dots .chip").forEach((b) => (b.onclick = () => { check = +b.dataset.k; box.querySelectorAll(".vi-dots .chip").forEach((x) => x.setAttribute("aria-pressed", x === b)); show(); }));
-      box.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { offset += +b.dataset.n; show(); }));
+      box.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { offset += +b.dataset.n; nudged = true; show(); }));
       box.querySelector("#vEvery").onchange = (e) => { every = +e.target.value; est(); };
       est(); show();
-      box.querySelector("#vGo").onclick = () => extract(src, file, scale, offset, every);
+      box.querySelector("#vGo").onclick = () => extract(src, file, scale, offset, every, { nudged, auto: sync.snapped ? sync.offset : undefined });
     }
-    async function extract(src, file, scale, offset, every) {
+    async function extract(src, file, scale, offset, every, sy) {
       const planned = VideoWalk.plan(planTaps, rec, posOf, every || 1e9, mot);
       const segs = planned.segs, frames = isPath ? planned.frames.map((f) => (f.kind === "360" ? { ...f, kind: "trail", pointId: undefined, pass: f.pointId } : f)) : planned.frames; // path walks: no capture points, every frame is "along the path"
       let stop = false, lock = null;
@@ -1185,7 +1186,7 @@
         const raw = await Store._get("walks", walk.id);
         const fc = VideoWalk.facing(kept, profs, bearing); // does the picture turn with you, or stay direction-locked?
         const placed = { scaled: segs.filter((x) => x.how === "scaled").length, path: segs.filter((x) => x.how === "path").length, steps: segs.filter((x) => x.how === "steps").length, time: segs.filter((x) => x.how === "time").length };
-        await Store.saveWalk({ ...raw, video: { name: file.name, size: file.size, dur: src.dur, scale, offset, every, facing: fc.facing, turns: fc.turns, c: fc.c, still, placed, stride: mot.stride }, heading: { mode: "travel", offset: 0 }, changedAt: Date.now() });
+        await Store.saveWalk({ ...raw, video: { name: file.name, size: file.size, dur: src.dur, scale, offset, nudged: (sy && sy.nudged) || undefined, auto: sy && sy.auto, every, facing: fc.facing, turns: fc.turns, c: fc.c, still, placed, stride: mot.stride }, heading: { mode: "travel", offset: 0 }, changedAt: Date.now() });
         const fits = segs.map((x) => x.strideFit).filter(Boolean); // learn this person's stride from how far the stop spot really was
         if (fits.length && !raw.video) Store.setStride(Store.stride() * 0.7 + (fits.reduce((a, b) => a + b, 0) / fits.length) * 0.3);
         src.close(); if (lock) lock.release().catch(() => {});
