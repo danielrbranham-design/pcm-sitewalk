@@ -66,6 +66,12 @@ One video per walk instead of exporting photos one at a time, and no dependence 
 
 Tested with a generated video whose color encodes time: every dot frame came from the exact expected moment. **Not yet tested:** real X4 exports, and how fast iPhone Safari pulls frames from 5.7K/8K 360 video. A laptop is the fallback for big files.
 
+### Doorways (rooms you walk into and back out of)
+- In the capture point editor, tap the capture point in the doorway and switch on **Doorway** (it's drawn as a rounded square).
+- On the walk: tap it going in, tap the capture point inside the room, and the big button becomes **"Back out: I'm at L1-02"**. Tap it on the way out and the walk carries on to the next capture point. **Left another way** (the Skip button) if you used a different door.
+- Forgot to tap it on the way out? At import the app assumes you left through the same door (a checkpoint timed by your steps), unless the next capture point is closer to the room than the door is (still in the same room).
+- Why: between two taps the app can only estimate your path, and it doesn't know where the walls are. A checkpoint in the doorway forces the path through the door.
+
 ### Changing plans mid-walk
 - **Area blocked:** tap **Skip**. To go in a different order, tap any capture point → **Make it the next capture point** (or **I'm at … now**).
 - **A spot that isn't on the plan** (a detour, something worth a photo): tap the drawing there → **Add it — I'm here now**. It's added to the drawing (next label number) for future walks and logged for this one. A double-tap still zooms.

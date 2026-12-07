@@ -166,6 +166,10 @@
       // pins / clusters
       this._clusters = this.clusters();
       const labels = [];
+      // a doorway capture point is a rounded square; every other one is a circle
+      const dot = (x, y, r, fill, stroke, sw, door, dim) => door
+        ? `<rect x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.35}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dim ? ' opacity=".45"' : ""}/>`
+        : `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"${dim ? ' opacity=".45"' : ""}/>`;
       const showLabels = this.o.labels === "always" || (this.o.labels === "zoom" && this.s > 0.16);
       const COL = { done: "#2e7d32", next: "#f26b1d", skip: "#9aa3ad", empty: "#ffffff", sel: "#f26b1d" };
       for (const c of this._clusters) {
@@ -180,14 +184,14 @@
         const isSel = (sel && sel.id === p.id) || p.style === "sel";
         if (p.style === "next") {
           html += `<circle cx="${c.sx}" cy="${c.sy}" r="16" fill="none" stroke="#f26b1d" stroke-width="4"><animate attributeName="r" values="14;30;14" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur="1.6s" repeatCount="indefinite"/></circle>`;
-          html += `<circle cx="${c.sx}" cy="${c.sy}" r="14" fill="#f26b1d" stroke="#fff" stroke-width="3.5"/>`;
+          html += dot(c.sx, c.sy, 14, "#f26b1d", "#fff", 3.5, p.door);
         } else if (p.style === "empty") {
           html += `<circle cx="${c.sx}" cy="${c.sy}" r="${showNums ? 9 : 7}" fill="#fff" stroke="#6b7682" stroke-width="2.5" stroke-dasharray="3 2.5"/>`;
         } else {
           if (isSel) html += `<circle cx="${c.sx}" cy="${c.sy}" r="18" fill="${sel && sel.color || "#f26b1d"}" opacity=".25"/>`;
           const r = isSel ? 11 : (showNums || p.style === "done" ? 10 : 7);
-          if (p.ring && !isSel) html += `<circle cx="${c.sx}" cy="${c.sy}" r="${r + 4.5}" fill="#fff" stroke="#f26b1d" stroke-width="3"/>`; // has photos: tap to look around
-          html += `<circle cx="${c.sx}" cy="${c.sy}" r="${r}" fill="${isSel ? (sel && sel.color || "#f26b1d") : col}" stroke="#fff" stroke-width="${isSel ? 3.5 : 2.5}"${p.dim ? ' opacity=".45"' : ""}/>`;
+          if (p.ring && !isSel) html += dot(c.sx, c.sy, r + 4.5, "#fff", "#f26b1d", 3, p.door); // has photos: tap to look around
+          html += dot(c.sx, c.sy, r, isSel ? (sel && sel.color || "#f26b1d") : col, "#fff", isSel ? 3.5 : 2.5, p.door, p.dim);
           if (p.style === "done") html += `<path d="M${c.sx - 4.5},${c.sy} l3,3.2 l6,-6.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
           else if (showNums && p.n != null && !p.label) html += `<text x="${c.sx}" y="${c.sy + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${p.n}</text>`;
         }

@@ -15,8 +15,9 @@
       and by the compass (so the path bends where you turned) — then fitted so the stretch starts and ends on the two dots. */
   function plan(taps, rec, posOf, every, motion) {
     const T = taps.filter((t) => t.t >= rec.start - 10000 && t.t <= rec.end + 10000 && posOf(t.pointId)).sort((a, b) => a.t - b.t);
-    const last = new Map(T.map((t) => [t.pointId, t]));
-    const out = T.map((t) => (last.get(t.pointId) === t ? { kind: "360", pointId: t.pointId, t: t.t, ...posOf(t.pointId) } : { kind: "trail", t: t.t, ...posOf(t.pointId), pass: t.pointId }));
+    const real = T.filter((t) => !t.virtual); // virtual = a doorway you most likely walked back out through but didn't tap (see doorExits)
+    const last = new Map(real.map((t) => [t.pointId, t]));
+    const out = real.map((t) => (last.get(t.pointId) === t ? { kind: "360", pointId: t.pointId, t: t.t, ...posOf(t.pointId) } : { kind: "trail", t: t.t, ...posOf(t.pointId), pass: t.pointId }));
     const steps = (motion && motion.steps) || [], compass = (motion && motion.compass) || [];
     const heads = gyroHeadings((motion && motion.gyro) || [], compass); // gyro if we have it (steel and ducts don't bend it), else compass
     const segs = [];
@@ -31,6 +32,28 @@
       }
     }
     return { frames: out.sort((a, b) => a.t - b.t).map((f, i) => ({ ...f, seq: i })), segs };
+  }
+  /** Rooms you walk into through a Doorway capture point and back out of: if the doorway wasn't tapped again on the way
+      out, assume you left through it and add it as a (virtual) checkpoint, so photos in between go out the door, not
+      through a wall. Timed by your steps, split by distance (room → door vs door → next capture point).
+      Not added when you tapped Skip on "Back out" (log type "back-skip": left another way). */
+  function doorExits(taps, isDoor, posOf, steps, log) {
+    const T = taps.slice().sort((a, b) => a.t - b.t), out = [];
+    const skipped = (log || []).filter((l) => l.type === "back-skip");
+    const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    for (let i = 0; i < T.length; i++) {
+      out.push(T[i]);
+      const D = T[i - 1], X = T[i], N = T[i + 1];
+      if (!D || !N || !isDoor(D.pointId) || isDoor(X.pointId) || N.pointId === D.pointId) continue;
+      if (skipped.some((l) => l.pointId === D.pointId && l.t >= X.t && l.t <= N.t)) continue;
+      const pd = posOf(D.pointId), px = posOf(X.pointId), pn = posOf(N.pointId);
+      if (!pd || !px || !pn || d(px, pn) <= d(px, pd)) continue; // next spot is closer than the door: still in the same room
+      const r = d(px, pd) / (d(px, pd) + d(pd, pn));
+      const st = steps.filter((s) => s > X.t && s < N.t);
+      const t = st.length >= 4 ? st[Math.min(st.length - 1, Math.round(r * st.length))] : X.t + (N.t - X.t) * r;
+      out.push({ pointId: D.pointId, t, virtual: true });
+    }
+    return out;
   }
   /** Gyro headings, with the turn direction double-checked against the compass (big turns must agree); else compass. */
   function gyroHeadings(gyro, compass) {
@@ -337,5 +360,5 @@
     return M;
   }
 
-  window.VideoWalk = { motion, plan, gyroHeadings, devHeading, open, grab, peek, show, videoTime, profile, rotation, facing, quality, signature, change };
+  window.VideoWalk = { motion, plan, doorExits, gyroHeadings, devHeading, open, grab, peek, show, videoTime, profile, rotation, facing, quality, signature, change };
 })();

@@ -111,6 +111,21 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const add = await ev(async () => { const s = await Store.sheet("cs"); const w = (await Store.walks("cs"))[0]; return { pts: s.points.map((x) => x.label), taps: w.taps.map((t) => s.points.find((x) => x.id === t.pointId).label), here: document.getElementById("here").textContent }; });
   ok(add.pts.join() === "L2-01,L2-03,L2-02" && add.taps.join() === "L2-01,L2-03" && add.here.includes("L2-02"), `new capture point L2-03 added where you are, logged, then on to L2-02 (${add.pts.join(", ")})`);
   ok(!(await p.$$eval(".toast", (t) => t.map((x) => x.textContent).join(" "))).includes("Couldn't save"), "iPhone storage quirk (“Error preparing Blob/File data”) → saved anyway, no error");
+  console.log("Doorways: in and back out of a room");
+  await ev(async () => { const img = await (await fetch("data/m102/plan-md.jpg")).blob();
+    await Store.saveSheet({ id: "rs", projectId: "pw", number: "M-106", name: "Level 6", prefix: "L6", w: 2400, h: 1600, mdW: 2400, planBlob: img, planMdBlob: img, thumbBlob: img,
+      points: [{ id: "h1", label: "L6-01", x: 400, y: 500 }, { id: "d1", label: "L6-02", x: 900, y: 500 }, { id: "r1", label: "L6-03", x: 900, y: 1000 }, { id: "n1", label: "L6-04", x: 1800, y: 500 }], heading: { mode: "travel", offset: 0 } }); });
+  await p.goto(`${base}#/p/pw/s/rs/edit`); await p.waitForSelector("#addMode"); await p.waitForTimeout(900);
+  let q2 = await toScreen(900, 500); await p.touchscreen.tap(q2[0], q2[1]); await p.waitForSelector("#pDoor"); await tap("#pDoor"); await p.waitForTimeout(500);
+  ok((await ev(async () => (await Store.sheet("rs")).points.find((x) => x.id === "d1").door)) === true && (await p.textContent("#pDoor")).includes("✓ Doorway"), "editor: select a capture point → Doorway (saved, button shows ✓)");
+  await tap(".ed-done"); await p.waitForTimeout(900); await tap("#startWalk"); await p.waitForSelector('[data-m="video"]'); await p.waitForTimeout(450); await tap('[data-m="video"]');
+  await p.waitForSelector("#here"); for (let k = 0; k < 4; k++) { await tap("#here"); await p.waitForTimeout(350); } // recording, L6-01, L6-02 (door), L6-03 (room)
+  ok((await p.textContent("#here")).includes("Back out: I'm at L6-02") && (await p.textContent("#skip")).includes("Left another way"), "after the room: big button says “Back out: I'm at L6-02” (Skip = left another way)");
+  await tap("#here"); await p.waitForTimeout(400);
+  ok((await p.textContent("#here")).includes("I'm at L6-04"), "tap it on the way out → on to L6-04 (not back into the room)");
+  const tl = await ev(async () => { const s = await Store.sheet("rs"); const w = (await Store.walks("rs")).find((x) => x.status === "active"); return w.taps.map((t) => s.points.find((x) => x.id === t.pointId).label).join(); });
+  ok(tl === "L6-01,L6-02,L6-03,L6-02", `the doorway is logged going in and coming out (${tl})`);
+
   console.log("Ending a walk where nothing was captured");
   await ev(async () => { const img = await (await fetch("data/m102/plan-md.jpg")).blob();
     await Store.saveSheet({ id: "es", projectId: "pw", number: "M-105", name: "Level 5", prefix: "L5", w: 2400, h: 1600, mdW: 2400, planBlob: img, planMdBlob: img, thumbBlob: img,

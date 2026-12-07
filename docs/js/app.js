@@ -510,7 +510,7 @@
       const pathWalk = !!(w && w.mode === "path"), trl = w ? ctx.trails.get(w.id) || [] : [];
       if (pathWalk) { pv.setPins([]); pv.setRoute(trl.map((t) => [t.x, t.y]), "#0e4b8d"); } // a path walk: just the path you walked
       else {
-        pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, ring: !!(w && ctx.has(w.id, p.id)), style: w && ctx.has(w.id, p.id) ? undefined : "empty" })));
+        pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, door: !!p.door, ring: !!(w && ctx.has(w.id, p.id)), style: w && ctx.has(w.id, p.id) ? undefined : "empty" })));
         pv.setRoute(pts.map((p) => [p.x, p.y]), "#f26b1d");
       }
       pv.setTrail(trl.map((t) => ({ id: t.id, x: t.x, y: t.y })));
@@ -714,7 +714,7 @@
         .catch((e) => toast("Couldn't save the capture points: " + (e.message || e), 5000));
     }
     function render() {
-      pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, style: p.id === sel ? "sel" : undefined })));
+      pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, door: !!p.door, style: p.id === sel ? "sel" : undefined })));
       pv.setRoute(pts.map((p) => [p.x, p.y]), "#f26b1d");
       document.getElementById("count").textContent = `${pts.length} capture point${pts.length === 1 ? "" : "s"}`;
       document.getElementById("addMode").setAttribute("aria-pressed", adding);
@@ -722,8 +722,9 @@
       const sp = pts.find((p) => p.id === sel);
       if (sp) {
         const i = pts.indexOf(sp);
-        hint.innerHTML = `<div class="grow"><div class="h1">${esc(sp.label)} · stop ${i + 1} of ${pts.length}</div><div class="h2">Drag to move. Earlier/Later changes the walk order.</div></div>
-          <div class="hint-actions"><button class="btn sm" id="pUp" ${i === 0 ? "disabled" : ""}>Earlier</button><button class="btn sm" id="pDn" ${i === pts.length - 1 ? "disabled" : ""}>Later</button><button class="btn sm danger" id="pDel">${I.trash}</button></div>`;
+        hint.innerHTML = `<div class="grow"><div class="h1">${esc(sp.label)}${sp.door ? " · doorway" : ""} · stop ${i + 1} of ${pts.length}</div><div class="h2">${sp.door ? "On a walk, after the capture point inside the room, the app asks you to tap this door again on the way back out." : "Drag to move. Earlier/Later changes the walk order. In a doorway you walk in and back out of? Mark it Doorway."}</div></div>
+          <div class="hint-actions"><button class="btn sm${sp.door ? " navy" : ""}" id="pDoor" aria-pressed="${!!sp.door}">${sp.door ? "✓ Doorway" : "Doorway"}</button><button class="btn sm" id="pUp" ${i === 0 ? "disabled" : ""}>Earlier</button><button class="btn sm" id="pDn" ${i === pts.length - 1 ? "disabled" : ""}>Later</button><button class="btn sm danger" id="pDel">${I.trash}</button></div>`;
+        document.getElementById("pDoor").onclick = () => { if (sp.door) delete sp.door; else sp.door = true; save(); render(); };
         document.getElementById("pUp").onclick = () => { pts.splice(i, 1); pts.splice(i - 1, 0, sp); save(); render(); };
         document.getElementById("pDn").onclick = () => { pts.splice(i, 1); pts.splice(i + 1, 0, sp); save(); render(); };
         document.getElementById("pDel").onclick = () => { pts.splice(i, 1); sel = pts[Math.max(0, i - 1)] ? pts[Math.max(0, i - 1)].id : null; save(); render(); };
@@ -815,6 +816,7 @@
     document.getElementById("zOut").onclick = () => pv.zoomAt(1 / 1.8, pv.vw / 2, pv.vh / 2, true);
     document.getElementById("zFit").onclick = () => pv.fitBounds(...bounds(pts, Math.max(ctx.sheet.w, ctx.sheet.h) * 0.03), true, 0.5);
     const tapped = () => { const m = new Map(); for (const t of walk.taps) m.set(t.pointId, t.t); return m; };
+    const backOut = () => (walk.backOut && !photoMode ? pts.find((q) => q.id === walk.backOut) : null); // see logPoint
     async function persist() { if (motion) { walk.steps = motion.steps.slice(); walk.compass = motion.compass.slice(); walk.gyro = motion.gyro.slice(); walk.orient = motion.orient.slice(); } walk = await Store.saveWalk(walk, true); }
     let busy = false;
     function render(follow) {
@@ -822,8 +824,8 @@
       const skipped = new Set(walk.log.filter((l) => l.type === "skip").map((l) => l.pointId));
       const cur = pts[walk.cursor];
       const done = (p) => photoMode ? photos.has(p.id) : tm.has(p.id);
-      pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label,
-        style: cur && p.id === cur.id ? "next" : done(p) ? "done" : skipped.has(p.id) ? "skip" : undefined })));
+      pv.setPins(pts.map((p, i) => ({ id: p.id, x: p.x, y: p.y, n: i + 1, label: p.label, door: !!p.door,
+        style: (backOut() ? p.id === backOut().id : cur && p.id === cur.id) ? "next" : done(p) ? "done" : skipped.has(p.id) ? "skip" : undefined })));
       pv.setRoute(pts.map((p) => [p.x, p.y]), "#f26b1d");
       const nDone = pts.filter(done).length;
       document.getElementById("sub").textContent = `${fmtDate(walk.date)} · ${nDone} of ${pts.length} ${photoMode ? "photographed" : "logged"}${motion && motion.on ? ` · ${motion.steps.length} steps` : ""}`;
@@ -834,13 +836,14 @@
         btn.querySelector(".big").textContent = busy ? "Saving photo…" : cur ? (curPhotos.length ? `Another photo at ${cur.label}` : `Take photo at ${cur.label}`) : "All capture points done";
         btn.querySelector(".small").textContent = busy ? "One moment" : cur ? (curPhotos.length ? `${curPhotos.length} saved here · tap “Next” when done` : "Opens your camera · the photo saves to this capture point") : "Tap “End walk” when you're finished";
       } else if (videoMode && !recording()) { btn.innerHTML = `<span class="big">● Camera is recording</span><span class="small">Press record on the X4, then tap this right away</span>`; btn.disabled = false; btn.classList.add("rec"); }
+      else if (backOut()) { btn.classList.remove("rec"); btn.innerHTML = `<span class="big">Back out: I'm at ${esc(backOut().label)}</span><span class="small">The doorway — tap as you walk back out through it</span>`; btn.disabled = false; }
       else if (cur) { btn.classList.remove("rec"); btn.innerHTML = `<span class="big">I'm at ${esc(cur.label)}</span><span class="small">${tm.has(cur.id) ? "Already logged — tap again to re-log" : videoMode ? "Tap as you pass it — keep walking" : "Tap, then press the camera shutter"}</span>`; btn.disabled = false; }
       else { btn.innerHTML = `<span class="big">All capture points done</span><span class="small">Tap “End walk” when you're finished</span>`; btn.disabled = true; }
       const pb = document.getElementById("phoneBtn"); if (pb) pb.classList.toggle("disabled", !cur || busy);
       document.getElementById("back").disabled = walk.cursor <= 0;
       const sk = document.getElementById("skip");
-      sk.disabled = !cur;
-      sk.innerHTML = photoMode && cur && curPhotos.length ? `Next ${I.next}` : `Skip ${I.next}`;
+      sk.disabled = !cur && !backOut();
+      sk.innerHTML = backOut() ? `Left another way` : photoMode && cur && curPhotos.length ? `Next ${I.next}` : `Skip ${I.next}`;
       sk.classList.toggle("primary", !!(photoMode && cur && curPhotos.length));
       // thumbnails of phone photos at the current point
       document.getElementById("thumbs").innerHTML = curPhotos.map((s) => `<span class="cap-thumb" style="background-image:url('${s.previewUrl}')"><button data-del="${s.id}" aria-label="Delete this photo">${I.close}</button></span>`).join("");
@@ -853,13 +856,21 @@
         : lastTap.type === "photo" ? `<span class="ok">✓</span> Photo saved to ${esc(lp.label)} at ${fmtTime(lastTap.t)}`
         : `<span class="ok">✓</span> ${esc(lp.label)} logged at ${fmtTime(lastTap.t)}`;
       document.getElementById("last").innerHTML = msg;
-      if (follow && cur) pv.centerOn(cur.x, cur.y, Math.max(pv.s, pv.fitScale() * 1.5), true);
+      const focus = backOut() || cur;
+      if (follow && focus) pv.centerOn(focus.x, focus.y, Math.max(pv.s, pv.fitScale() * 1.5), true);
     }
+    // Doorways: after the capture point inside a room you came into through a Doorway, the big button asks you to tap
+    // that doorway again on the way back out (so the path goes out the door, not through a wall). Skip = left another way.
     async function logPoint(p) {
       haptic(); // first, while it's still part of the tap (iPhone only plays it then)
-      const t = Date.now();
+      const t = Date.now(), prev = walk.taps[walk.taps.length - 1], prevPt = prev && pts.find((q) => q.id === prev.pointId);
       walk.taps.push({ pointId: p.id, t }); walk.log.push({ type: "tap", pointId: p.id, t });
-      walk.cursor = pts.indexOf(p) + 1;
+      if (walk.backOut === p.id) walk.backOut = null; // walked back out: carry on to the next capture point (cursor unchanged)
+      else {
+        walk.cursor = pts.indexOf(p) + 1;
+        if (p.door) walk.backOut = null;
+        else if (prevPt && prevPt.door && prevPt.id !== p.id) walk.backOut = prevPt.id; // came in through a doorway
+      }
       await persist();
       const btn = document.getElementById("here");
       btn.classList.add("flash"); setTimeout(() => btn.classList.remove("flash"), 450);
@@ -916,9 +927,11 @@
     if (!photoMode) document.getElementById("here").onclick = async () => {
       startMotion();
       if (videoMode && !recording()) { haptic(); walk.rec = { start: Date.now() }; walk.log.push({ type: "rec-start", t: walk.rec.start }); await persist(); return render(false); }
+      const bo = backOut(); if (bo) return logPoint(bo);
       const p = pts[walk.cursor]; if (p) logPoint(p);
     };
     document.getElementById("skip").onclick = async () => {
+      const bo = backOut(); if (bo) { walk.log.push({ type: "back-skip", pointId: bo.id, t: Date.now() }); walk.backOut = null; await persist(); toast("OK — you left another way"); return render(true); }
       const p = pts[walk.cursor]; if (!p) return;
       if (!(photoMode && photos.has(p.id))) walk.log.push({ type: "skip", pointId: p.id, t: Date.now() });
       walk.cursor++; await persist(); render(true);
@@ -1066,6 +1079,7 @@
     const label = (id) => { if (isPath) { const a = at.get(id); return a ? (a.start ? "Start" : a.end ? "Stop" : "Here " + id.slice(1)) : "?"; } return (pts.find((q) => q.id === id) || {}).label || "?"; };
     const allTaps = walk.taps.filter((t) => posOf(t.pointId)).sort((a, b) => a.t - b.t); // every pass is a checkpoint (in and back out a door)
     const taps = Match.effectiveTaps(allTaps);
+    const planTaps = isPath ? allTaps : VideoWalk.doorExits(allTaps, (id) => !!(pts.find((q) => q.id === id) || {}).door, posOf, walk.steps || [], walk.log || []);
     const rec = walk.rec || {};
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
     const mot = { steps: walk.steps || [], compass: walk.compass || [], gyro: walk.gyro || [] }; // the phone's steps, gyro and compass from the walk
@@ -1111,7 +1125,7 @@
       const load = box.querySelector("#vLoad");
       box.querySelector("#vPeek").prepend(src.video); // the video itself is the preview (iPhone only reads videos that are on screen)
       const est = () => {
-        const n = VideoWalk.plan(allTaps, rec, posOf, every || 1e9, mot).frames.length;
+        const n = VideoWalk.plan(planTaps, rec, posOf, every || 1e9, mot).frames.length;
         if (isPath) { box.querySelector("#vEst").textContent = `About ${n} photos along your path · about ${MB(n * 0.7e6)} on this phone.`; return; }
         box.querySelector("#vEst").textContent = `${taps.length} capture point photo${taps.length === 1 ? "" : "s"}${every ? ` + about ${n - taps.length} along the route` : ""} · about ${MB(taps.length * 1.6e6 + (n - taps.length) * 0.7e6)} on this phone.`;
       };
@@ -1129,7 +1143,7 @@
       box.querySelector("#vGo").onclick = () => extract(src, file, scale, offset, every);
     }
     async function extract(src, file, scale, offset, every) {
-      const planned = VideoWalk.plan(allTaps, rec, posOf, every || 1e9, mot);
+      const planned = VideoWalk.plan(planTaps, rec, posOf, every || 1e9, mot);
       const segs = planned.segs, frames = isPath ? planned.frames.map((f) => (f.kind === "360" ? { ...f, kind: "trail", pointId: undefined, pass: f.pointId } : f)) : planned.frames; // path walks: no capture points, every frame is "along the path"
       let stop = false, lock = null;
       try { if ("wakeLock" in navigator) lock = await navigator.wakeLock.request("screen"); } catch (e) {}
@@ -1602,7 +1616,7 @@
     });
     mv.setTrail(trail.map((t) => ({ id: t.id, x: t.x, y: t.y, on: "t~" + t.id === pointId })));
     mm.insertBefore(mv.el, mm.firstChild);
-    mv.setPins(sheet.points.map((p, k) => ({ id: p.id, x: p.x, y: p.y, n: k + 1, label: p.label, style: ctx.has(walk.id, p.id) ? undefined : "empty" })));
+    mv.setPins(sheet.points.map((p, k) => ({ id: p.id, x: p.x, y: p.y, n: k + 1, label: p.label, door: !!p.door, style: ctx.has(walk.id, p.id) ? undefined : "empty" })));
     mv.setRoute(sheet.points.map((p) => [p.x, p.y]), "#f26b1d");
     const smallS = mv.s;
     let expanded = false;
@@ -1702,7 +1716,7 @@
         return;
       }
       if (!ref) return toast("Add a second capture point to align against.");
-      mv.setPins(sheet.points.map((p, k) => ({ id: p.id, x: p.x, y: p.y, n: k + 1, label: p.label, style: p.id === ref.id ? "next" : shotsM.has(p.id) ? undefined : "empty" })));
+      mv.setPins(sheet.points.map((p, k) => ({ id: p.id, x: p.x, y: p.y, n: k + 1, label: p.label, door: !!p.door, style: p.id === ref.id ? "next" : shotsM.has(p.id) ? undefined : "empty" })));
       alignUi.hidden = false;
       alignUi.innerHTML = `<div class="crosshair"></div><div class="align-card"><b>Turn the view to face ${esc(ref.label)}</b><span>Center the crosshair on where ${esc(ref.label)} is (orange on the map), then set it.</span>
         <div class="btn-row"><button class="btn primary sm" data-al="photo">This photo</button><button class="btn navy sm" data-al="walk">Whole walk</button><button class="btn sm" data-al="cancel">Cancel</button></div></div>`;
@@ -1711,7 +1725,7 @@
       const b = e.target.closest("[data-al]"); if (!b) return;
       const how = b.dataset.al;
       alignUi.hidden = true;
-      mv.setPins(sheet.points.map((p, k) => ({ id: p.id, x: p.x, y: p.y, n: k + 1, label: p.label, style: ctx.has(walk.id, p.id) ? undefined : "empty" })));
+      mv.setPins(sheet.points.map((p, k) => ({ id: p.id, x: p.x, y: p.y, n: k + 1, label: p.label, door: !!p.door, style: ctx.has(walk.id, p.id) ? undefined : "empty" })));
       if (how === "cancel") return;
       const desired = walk.mode === "path" ? frameBearing(i) : bearing(point, ref);
       const total = norm(desired - pano.yaw);
@@ -1800,7 +1814,7 @@
       load("A", h, pi, hf); load("B", h, pi, hf);
       document.getElementById("ptLbl").textContent = st.pt.label;
       const ia = done[st.a].id, ib = done[st.b].id;
-      plan.setPins(sheet.points.map((p, k) => ({ id: p.id, x: p.x, y: p.y, n: k + 1, label: p.label, style: p.id === st.pt.id ? "sel" : ctx.has(ia, p.id) && ctx.has(ib, p.id) ? undefined : "empty" })));
+      plan.setPins(sheet.points.map((p, k) => ({ id: p.id, x: p.x, y: p.y, n: k + 1, label: p.label, door: !!p.door, style: p.id === st.pt.id ? "sel" : ctx.has(ia, p.id) && ctx.has(ib, p.id) ? undefined : "empty" })));
       history.replaceState(null, "", `${ctx.base}/compare?a=${done[st.a].id}&b=${done[st.b].id}&pt=${st.pt.id}${st.mode === "swipe" ? "&m=swipe" : ""}`);
     }
     function layout() {
@@ -2250,7 +2264,8 @@
       <p class="page-sub">Fixed capture points on your drawing. Exact placement, same spot every walk.</p>
       <div class="steps">
         <div class="card step"><div class="art">${howArt(1)}</div><h3><span class="step-num">1</span>Drop capture points (once)</h3>
-          <p>Add the drawing and tap where photos should be taken: L1-01, L1-02… in walking order. Put one at every turn and doorway. Teammates who join the job get the same ones.</p></div>
+          <p>Add the drawing and tap where photos should be taken: L1-01, L1-02… in walking order. Put one at every turn and doorway. Teammates who join the job get the same ones.</p>
+          <p style="margin-top:8px"><b>Rooms you walk into and back out of:</b> tap the capture point in the doorway and mark it <b>Doorway</b>. On the walk, the app reminds you to tap it again on the way out, so the photos in between go through the door, not the wall.</p></div>
         <div class="card step"><div class="art">${howArt(2)}</div><h3><span class="step-num">2</span>Walk: record, tap as you pass</h3>
           <p>Start a <b>360 video walk</b>, press record on the X4 (timelapse) and tap <b>“Camera is recording.”</b> Tap <b>“I'm at L1-07”</b> as you pass each capture point — no stopping. Works with no signal.</p>
           <p style="margin-top:8px"><b>No 360 camera?</b> Pick <b>iPhone photos</b>: your phone's camera opens at each capture point and the photo is saved there instantly.</p></div>

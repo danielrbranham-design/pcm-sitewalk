@@ -40,4 +40,15 @@ ok(Math.max(...xs) <= B.x + 5 && good.frames[good.frames.length - 1] && Math.hyp
   const h = V.gyroHeadings(g, c), turn = h[30][1] - h[0][1];
   ok(Math.abs(turn - 90) < 12, `gyro reading turns at half size → corrected against the compass (a 90° turn reads ${turn.toFixed(0)}°)`); }
 { const h = V.devHeading(0, 60, 0), h2 = V.devHeading(90, 60, 0); ok(Math.abs(h - 0) < 1 && Math.abs(h2 - 270) < 1, "phone direction from its orientation: turning left 90° → heading 270°"); }
+// doorways: hall H → door D → room R → back out (D not tapped) → next N down the hall
+{ const P = { H: { x: 0, y: 0 }, D: { x: 100, y: 0 }, R: { x: 100, y: 200 }, N: { x: 400, y: 0 } }, door = (id) => id === "D";
+  const taps = [{ pointId: "H", t: 0 }, { pointId: "D", t: 10000 }, { pointId: "R", t: 20000 }, { pointId: "N", t: 40000 }];
+  const steps = []; for (let t = 20500; t < 40000; t += 500) steps.push(t);
+  const ex = V.doorExits(taps, door, (id) => P[id], steps, []);
+  const v = ex.find((t) => t.virtual);
+  ok(v && v.pointId === "D" && v.t > 20000 && v.t < 40000 && ex.length === 5, `missed tapping the doorway on the way out → added automatically (at ${((v.t - 20000) / 1000).toFixed(1)} s after the room)`);
+  ok(!V.doorExits([...taps.slice(0, 3), { pointId: "D", t: 30000 }, { pointId: "N", t: 40000 }], door, (id) => P[id], steps, []).some((t) => t.virtual), "tapped it on the way out → nothing added");
+  ok(!V.doorExits(taps, door, (id) => P[id], steps, [{ type: "back-skip", pointId: "D", t: 25000 }]).some((t) => t.virtual), "“Left another way” → nothing added");
+  const fr = V.plan(ex, { start: 0, end: 41000 }, (id) => P[id], 2, { steps, gyro: [], compass: [] }).frames;
+  ok(fr.filter((f) => f.kind === "360").length === 4 && !fr.some((f) => f.x > 150 && f.y > 20 && f.t > 20000 && f.t < 40000 && f.x < 380 && f.y < 180), "photos after the room go out through the door, not across the room's wall"); }
 console.log(`\n${n} checks passed`);
