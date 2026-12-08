@@ -370,12 +370,17 @@
     };
     M.start = () => {
       const asks = [];
+      if (window.__motionOk) { // already allowed since the app opened: don't ask iPhone again
+        if (!M.on) { addEventListener("devicemotion", m); addEventListener("deviceorientation", o); addEventListener("deviceorientationabsolute", o); M.on = true; }
+        return Promise.resolve(true);
+      }
       try {
         if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") asks.push(DeviceMotionEvent.requestPermission());
         if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") asks.push(DeviceOrientationEvent.requestPermission());
       } catch (e) {}
       return Promise.all(asks.map((p) => p.catch(() => "denied"))).then((r) => {
         if (r.length && r[0] !== "granted") return false;
+        window.__motionOk = true;
         if (!M.on) { addEventListener("devicemotion", m); addEventListener("deviceorientation", o); addEventListener("deviceorientationabsolute", o); M.on = true; }
         return true;
       });
