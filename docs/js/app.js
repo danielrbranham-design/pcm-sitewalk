@@ -616,6 +616,7 @@
       <button class="btn" style="width:100%;margin-top:6px" data-close>Cancel</button>`, "Start walk");
     s.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-m]"); if (!b) return;
+      if ((b.dataset.m === "video" || b.dataset.m === "path") && sheet.points.length + (b.dataset.m === "path" ? 1 : 0)) VideoWalk.askMotion(); // iPhone's motion question now, not after recording starts
       s.remove();
       if (b.dataset.m !== "path" && !sheet.points.length) {
         if (!ctx.editable) return;

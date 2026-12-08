@@ -317,6 +317,17 @@
   async function show(src, vt) { await seek(src.video, clamp(vt, 0, Math.max(0, src.dur - 0.04))); await nextFrame(src.video); }
 
   // ---------- the phone's motion sensors during a video walk ----------
+  /** Ask iPhone for motion access now (must be inside a tap), so the question comes before recording starts, not after. */
+  function askMotion() {
+    if (window.__motionOk) return Promise.resolve(true);
+    const asks = [];
+    try {
+      if (window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === "function") asks.push(DeviceMotionEvent.requestPermission());
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") asks.push(DeviceOrientationEvent.requestPermission());
+    } catch (e) {}
+    if (!asks.length) return Promise.resolve(true); // Android/computers: nothing to ask
+    return Promise.all(asks.map((q) => q.catch(() => "denied"))).then((r) => { if (r[0] === "granted") window.__motionOk = true; return r[0] === "granted"; });
+  }
   /** Step counter (from the accelerometer) + compass samples. start() must be called from a tap (iPhone asks permission). */
   /** Which way the phone points, from deviceorientation alpha/beta/gamma (W3C formula; on iPhone alpha starts at an arbitrary
       zero, so this is a relative heading). Clockwise degrees, like a compass. */
@@ -389,5 +400,5 @@
     return M;
   }
 
-  window.VideoWalk = { motion, plan, doorExits, syncGuess, gyroHeadings, devHeading, open, grab, peek, show, videoTime, profile, rotation, facing, quality, signature, change };
+  window.VideoWalk = { motion, askMotion, plan, doorExits, syncGuess, gyroHeadings, devHeading, open, grab, peek, show, videoTime, profile, rotation, facing, quality, signature, change };
 })();
