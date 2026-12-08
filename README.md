@@ -72,6 +72,9 @@ Tested with a generated video whose color encodes time: every dot frame came fro
 - Forgot to tap it on the way out? At import the app assumes you left through the same door (a checkpoint timed by your steps), unless the next capture point is closer to the room than the door is (still in the same room).
 - Why: between two taps the app can only estimate your path, and it doesn't know where the walls are. A checkpoint in the doorway forces the path through the door.
 
+### Photos between capture points in the wrong spot
+Their place is an estimate (steps, turns, doorways). Capture point photos are always exact. If one lands wrong: open it in the viewer → **Fix** → **Move it on the drawing** (tap where it was really taken) or **Hide this photo** (kept in the walk file, gone from the drawing). Both travel with the saved walk. Re-importing the video places the photos fresh (fixes are not kept).
+
 ### Changing plans mid-walk
 - **Area blocked:** tap **Skip**. To go in a different order, tap any capture point → **Make it the next capture point** (or **I'm at … now**).
 - **A spot that isn't on the plan** (a detour, something worth a photo): tap the drawing there → **Add it — I'm here now**. It's added to the drawing (next label number) for future walks and logged for this one. A double-tap still zooms.

@@ -177,7 +177,7 @@
     for (const w of walks) {
       const list = await Store.shots(w.id);
       shots.set(w.id, new Map(list.filter((s) => s.kind !== "photo" && s.kind !== "trail").map((s) => [s.pointId, s])));
-      trails.set(w.id, list.filter((s) => s.kind === "trail").sort((a, b) => (a.takenAt || 0) - (b.takenAt || 0)));
+      trails.set(w.id, list.filter((s) => s.kind === "trail" && !s.hidden).sort((a, b) => (a.takenAt || 0) - (b.takenAt || 0)));
       const pm = new Map();
       for (const s of list.filter((s) => s.kind === "photo").sort((a, b) => (a.takenAt || 0) - (b.takenAt || 0))) { if (!pm.has(s.pointId)) pm.set(s.pointId, []); pm.get(s.pointId).push(s); }
       photos.set(w.id, pm);
@@ -1581,6 +1581,7 @@
           ${canGyro ? `<button class="glass-btn" id="gyro" aria-pressed="false" aria-label="Look around by moving your phone">${I.gyro}</button>` : ""}
           ${shot && here.length ? `<button class="glass-btn" id="photosBtn" aria-label="Phone photos at this capture point">${I.camera}<span>${here.length}</span></button>` : ""}
           ${!isTrail && done.filter((w2) => ctx.has(w2.id, pointId)).length > 1 ? `<button class="glass-btn" id="tlBtn" aria-label="Timeline: every date at this capture point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>${done.filter((w2) => ctx.has(w2.id, pointId)).length}</span></button>` : ""}
+          ${isTrail && !sheet.sample && !walk.sample ? `<button class="glass-btn" id="fixBtn" aria-label="Wrong spot? Move or hide this photo">${I.pin}<span>Fix</span></button>` : ""}
           ${shot && (!isTrail || walk.mode === "path") ? `<button class="glass-btn" id="alignBtn" aria-label="Align view direction">${I.align}</button>` : ""}
           ${shot && shot.hasOriginal ? `<button class="glass-btn" id="origBtn" aria-label="Save the full-size original">${I.dl}</button>` : ""}
         </div>
@@ -1645,6 +1646,37 @@
     raf = requestAnimationFrame(loop);
     // video walks: each step faces the way you were walking (like walking forward); dot walks keep your view direction
     const step = (d) => { const p = seq[i + d]; if (!p) return; memory.savedHeading = { heading: frames ? frameBearing(i + d) : heading(), hfov: pano.hfov }; go(`${ctx.base}/v/${walk.id}/${p.id}`, true); };
+    // A photo between capture points landed in the wrong spot (its place is an estimate): move it to where it really was, or hide it.
+    const fixBtn = document.getElementById("fixBtn");
+    if (fixBtn) fixBtn.onclick = async () => {
+      const c = await choose("Wrong spot for this photo?", "Photos between capture points are placed by estimate. Put this one where it was really taken, or hide it. (Capture point photos are always exact.)",
+        [["move", "Move it on the drawing", "primary"], ["hide", "Hide this photo"]]);
+      if (c === "hide") {
+        await Store.patchShot(shot.id, { hidden: true }); toast("Photo hidden");
+        const nb = seq[i + 1] || seq[i - 1];
+        return go(nb ? `${ctx.base}/v/${walk.id}/${nb.id}` : `${ctx.base}?w=${walk.id}`, true);
+      }
+      if (c !== "move") return;
+      const m = sheetModal(`<h2>Tap where this photo was taken</h2><p class="card-meta" style="margin:-6px 0 10px">Orange = where it is now. Pinch to zoom.</p>
+        <div class="fix-map" id="fixMap"></div>
+        <div class="btn-row" style="margin-top:12px"><button class="btn primary" id="fixSave" style="flex:1" disabled>Save this spot</button><button class="btn" data-close>Cancel</button></div>`, "Move photo");
+      let spot = null;
+      const fv = new PlanView(m.querySelector("#fixMap"), { width: sheet.w, height: sheet.h, srcs: sheet.srcs, mdWidth: sheet.mdWidth, deferFull: true, labels: "zoom", cluster: false,
+        initial: (v) => v.centerOn(shot.x, shot.y, Math.max(v.fitScale() * 2.5, 0.2)),
+        onTap: (x, y) => { spot = [Math.round(x), Math.round(y)]; paint(); m.querySelector("#fixSave").disabled = false; } });
+      m.querySelector("#fixMap").appendChild(fv.el);
+      const paint = () => {
+        fv.setPins([...sheet.points.map((p) => ({ id: p.id, x: posP(p).x, y: posP(p).y, label: p.label, door: !!p.door, style: "empty" })),
+          { id: "now", x: shot.x, y: shot.y, style: spot ? "skip" : "next" }, ...(spot ? [{ id: "new", x: spot[0], y: spot[1], label: "New spot", style: "next" }] : [])]);
+        fv.setTrail(trail.filter((t) => t.id !== shot.id).map((t) => ({ id: t.id, x: t.x, y: t.y })));
+      };
+      paint();
+      const gone = new MutationObserver(() => { if (!m.isConnected) { gone.disconnect(); fv.destroy(); } }); gone.observe(document.body, { childList: true });
+      m.querySelector("#fixSave").onclick = async () => {
+        await Store.patchShot(shot.id, { x: spot[0], y: spot[1], moved: true }); m.remove(); toast("Photo moved");
+        go(`${ctx.base}/v/${walk.id}/${pointId}`, true); route();
+      };
+    };
     document.getElementById("prev").onclick = () => step(-1);
     document.getElementById("next").onclick = () => step(1);
     // computer: ← → step through the photos (drag with the mouse to look around), Esc closes the viewer
@@ -2103,7 +2135,7 @@
       files.push({ name: f, blob: await blobOf(s.blob || s.url) });
       files.push({ name: pf, blob: await blobOf(s.previewBlob || s.previewUrl) });
       const rec = { id: s.id, pointId: s.pointId, kind: s.kind || "360", w: s.w || null, h: s.h || null, takenAt: s.takenAt, name: s.name || null, align: s.align == null ? null : s.align, file: f, preview: pf,
-        ...(s.x != null ? { x: s.x, y: s.y, seq: s.seq } : {}), ...(s.src ? { src: s.src } : {}) };
+        ...(s.x != null ? { x: s.x, y: s.y, seq: s.seq } : {}), ...(s.src ? { src: s.src } : {}), ...(s.hidden ? { hidden: true } : {}), ...(s.moved ? { moved: true } : {}) };
       if (includeOriginals && s.originalBlob) {
         const ext = extOf(s.originalName, s.originalType || (s.originalBlob && s.originalBlob.type));
         const of = `originals/${label}-${tag}.${ext}`;
@@ -2191,7 +2223,7 @@
         anchors: m.walk.anchors || undefined, steps: m.walk.steps || undefined, gyro: m.walk.gyro || undefined, orient: m.walk.orient || undefined, compass: m.walk.compass || undefined, accel: m.walk.accel || undefined }, true);
       if (prior && !prior.sample) for (const s of await Store.rawShots(wid)) await Store._del("shots", s.id);
       const res = await Store.replaceShots(wid, m.shots.map((s) => ({ id: s.id + (prior && prior.sample ? "-c" : ""), pointId: s.pointId, kind: s.kind || "360", w: s.w || undefined, h: s.h || undefined, takenAt: s.takenAt, name: s.name, align: s.align,
-        ...(s.x != null ? { x: s.x, y: s.y, seq: s.seq } : {}), ...(s.src ? { src: s.src } : {}),
+        ...(s.x != null ? { x: s.x, y: s.y, seq: s.seq } : {}), ...(s.src ? { src: s.src } : {}), ...(s.hidden ? { hidden: true } : {}), ...(s.moved ? { moved: true } : {}),
         blob: blob(s.file), previewBlob: blob(s.preview),
         // X4 originals stay in the walk file (OneDrive) — don't fill this phone with them; small phone-photo originals come along
         ...(s.original && z.get(s.original.file) && (s.kind || "360") === "photo" ? { originalBlob: blob(s.original.file, s.original.type), originalName: s.original.name, originalType: s.original.type, originalSize: s.original.size } : {}) })));

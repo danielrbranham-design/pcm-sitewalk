@@ -110,6 +110,7 @@
     if (s.sample) return s;
     return { id: s.id, walkId: s.walkId, pointId: s.pointId, takenAt: s.takenAt, name: s.name, align: s.align == null ? null : s.align, kind: s.kind || "360", w: s.w, h: s.h,
       x: s.x, y: s.y, seq: s.seq, src: s.src, // video walks: trail frames have a plan position instead of a dot
+      hidden: !!s.hidden, moved: !!s.moved, // a between-capture-points photo the person hid, or moved to where it really was
       hasOriginal: !!s.originalBlob, originalName: s.originalName, originalSize: s.originalSize,
       originalUrl: blobUrl("orig-" + s.id, s.originalBlob),
       url: blobUrl("shot-" + s.id, s.blob), previewUrl: blobUrl("prev-" + s.id, s.previewBlob), sample: false };
