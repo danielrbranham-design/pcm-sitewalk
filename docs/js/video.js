@@ -142,6 +142,14 @@
         how = "path";
       } else pts = null; // walked around and back, or no usable compass: straight line, spaced by steps
     }
+    // Capture points go at every turn and doorway, so the walk between two of them is nearly straight. If the shape from
+    // the phone's motion swings far off the line (seen: room → doorway placed in the next room), don't trust it: use the
+    // straight line, still spaced by your steps.
+    if (pts && opt && opt.maxBend) { // (capture-point walks only: a path walk has just its start and stop, its shape is the point)
+      const D = Math.hypot(B.x - A.x, B.y - A.y);
+      const off = (p) => D > 1 ? Math.abs((B.x - A.x) * (A.y - p[1]) - (A.x - p[0]) * (B.y - A.y)) / D : 0;
+      if (D > 1 && Math.max(...pts.map(off)) > opt.maxBend * D) { pts = null; how = "steps"; }
+    }
     return {
       useSteps, how, steps: st.length, A, B, strideFit,
       stepsBetween: (t1, t2) => lowerCount(st, t2) - lowerCount(st, t1),

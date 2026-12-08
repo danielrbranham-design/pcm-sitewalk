@@ -1083,6 +1083,7 @@
     const rec = walk.rec || {};
     const mmss = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
     const mot = { steps: walk.steps || [], compass: walk.compass || [], gyro: walk.gyro || [] }; // the phone's steps, gyro and compass from the walk
+    if (!isPath) mot.maxBend = 0.25; // between capture points the walk is nearly straight: don't trust a shape that swings far off the line
     if (isPath && ctx.sheet.scale) { mot.pxPerM = ctx.sheet.scale.pxPerM; mot.stride = Store.stride(); } // real size on the drawing
     shell(`<h1 class="page-title">Import video</h1>
       <p class="page-sub">${esc(ctx.sheet.number)} · walk of ${fmtDate(walk.date)} · ${taps.length} capture point${taps.length === 1 ? "" : "s"} tapped${rec.start && rec.end ? ` · recorded ${mmss((rec.end - rec.start) / 1000)}` : ""}</p>

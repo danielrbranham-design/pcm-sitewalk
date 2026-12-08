@@ -56,4 +56,11 @@ ok(Math.max(...xs) <= B.x + 5 && good.frames[good.frames.length - 1] && Math.hyp
   ok(g.snapped && Math.abs(g.scale - 14.985) < 0.01 && Math.abs(g.offset - 2.4) <= 0.2, `X4 timelapse: speed snapped to ${g.scale}× (taps alone gave 14.67×) and the camera's ${g.offset} s head start found`);
   const n = V.syncGuess(200, 20); ok(n.scale === 10 && n.offset === 0, "camera started right on the tap → no shift");
   const odd = V.syncGuess(100, 6.0); ok(!odd.snapped && Math.abs(odd.scale - 100 / 6.0) < 1e-9, "not a standard speed → keeps the speed measured from the taps"); }
+// room → doorway: a short straight walk that the phone's motion bent into the next room (office trailer, L1-12 → L1-11)
+{ const A0 = { x: 0, y: 0 }, B0 = { x: 500, y: 0 }, T2 = 3e12, st = [], gy = [];
+  for (let i = 1; i <= 8; i++) st.push(T2 + i * 600);
+  for (let t = T2; t <= T2 + 5400; t += 300) gy.push([t, t < T2 + 2400 ? 60 : 150]); // sensors say: out at an angle, then sharply down
+  const run = (mb) => V.plan([{ pointId: "a", t: T2 }, { pointId: "b", t: T2 + 5400 }], { start: T2, end: T2 + 5400 }, (id) => (id === "a" ? A0 : B0), 1.5, { steps: st, gyro: gy, compass: [], maxBend: mb });
+  const worst = (r) => Math.max(...r.frames.map((f) => Math.abs(f.y)));
+  ok(worst(run(0.25)) < 5 && worst(run(undefined)) > 125, `a shape that swings far off the line between two capture points → straight line instead (${Math.round(worst(run(undefined)))} → ${Math.round(worst(run(0.25)))} px off)`); }
 console.log(`\n${n} checks passed`);
