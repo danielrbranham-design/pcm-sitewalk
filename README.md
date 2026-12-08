@@ -68,7 +68,7 @@ Tested with a generated video whose color encodes time: every dot frame came fro
 
 ### Doorways (rooms you walk into and back out of)
 - In the capture point editor, tap the capture point in the doorway and switch on **Doorway** (it's drawn as a rounded square).
-- On the walk: tap it going in, tap the capture point inside the room, and the big button becomes **"Back out: I'm at L1-02"**. Tap it on the way out and the walk carries on to the next capture point. **Left another way** (the Skip button) if you used a different door.
+- On the walk: tap it going in, tap the capture point inside the room, and the big button becomes **"Back out: I'm at L1-02"**. Tap it on the way out and the walk carries on to the next capture point. **Other door** (the Skip button) if you left through a different door.
 - Forgot to tap it on the way out? At import the app assumes you left through the same door (a checkpoint timed by your steps), unless the next capture point is closer to the room than the door is (still in the same room).
 - Why: between two taps the app can only estimate your path, and it doesn't know where the walls are. A checkpoint in the doorway forces the path through the door.
 

@@ -120,11 +120,13 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok((await ev(async () => (await Store.sheet("rs")).points.find((x) => x.id === "d1").door)) === true && (await p.textContent("#pDoor")).includes("✓ Doorway"), "editor: select a capture point → Doorway (saved, button shows ✓)");
   await tap(".ed-done"); await p.waitForTimeout(900); await tap("#startWalk"); await p.waitForSelector('[data-m="video"]'); await p.waitForTimeout(450); await tap('[data-m="video"]');
   await p.waitForSelector("#here"); for (let k = 0; k < 4; k++) { await tap("#here"); await p.waitForTimeout(350); } // recording, L6-01, L6-02 (door), L6-03 (room)
-  ok((await p.textContent("#here")).includes("Back out: I'm at L6-02") && (await p.textContent("#skip")).includes("Left another way"), "after the room: big button says “Back out: I'm at L6-02” (Skip = left another way)");
+  ok((await p.textContent("#here")).includes("Back out: I'm at L6-02") && (await p.textContent("#skip")).includes("Other door"), "after the room: big button says “Back out: I'm at L6-02” (Skip button → “Other door”)");
   await tap("#here"); await p.waitForTimeout(400);
   ok((await p.textContent("#here")).includes("I'm at L6-04"), "tap it on the way out → on to L6-04 (not back into the room)");
   const tl = await ev(async () => { const s = await Store.sheet("rs"); const w = (await Store.walks("rs")).find((x) => x.status === "active"); return w.taps.map((t) => s.points.find((x) => x.id === t.pointId).label).join(); });
   ok(tl === "L6-01,L6-02,L6-03,L6-02", `the doorway is logged going in and coming out (${tl})`);
+  await tap("#here"); await p.waitForTimeout(400);
+  ok(!(await p.textContent("#here")).includes("Back out"), "after walking back out, the next capture point doesn't bring the “Back out” reminder back");
 
   console.log("Marking several doorways on iPhone (Safari refuses to re-save pictures)");
   for (const legacy of [false, true]) {

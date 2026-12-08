@@ -49,6 +49,8 @@ ok(Math.max(...xs) <= B.x + 5 && good.frames[good.frames.length - 1] && Math.hyp
   ok(v && v.pointId === "D" && v.t > 20000 && v.t < 40000 && ex.length === 5, `missed tapping the doorway on the way out → added automatically (at ${((v.t - 20000) / 1000).toFixed(1)} s after the room)`);
   ok(!V.doorExits([...taps.slice(0, 3), { pointId: "D", t: 30000 }, { pointId: "N", t: 40000 }], door, (id) => P[id], steps, []).some((t) => t.virtual), "tapped it on the way out → nothing added");
   ok(!V.doorExits(taps, door, (id) => P[id], steps, [{ type: "back-skip", pointId: "D", t: 25000 }]).some((t) => t.virtual), "“Left another way” → nothing added");
+  const out2 = [...taps.slice(0, 3), { pointId: "D", t: 30000 }, { pointId: "N", t: 40000 }, { pointId: "H", t: 60000 }];
+  ok(!V.doorExits(out2, door, (id) => P[id], steps, []).some((t) => t.virtual), "after walking back out through the doorway, later stretches aren't routed through it again");
   const fr = V.plan(ex, { start: 0, end: 41000 }, (id) => P[id], 2, { steps, gyro: [], compass: [] }).frames;
   ok(fr.filter((f) => f.kind === "360").length === 4 && !fr.some((f) => f.x > 150 && f.y > 20 && f.t > 20000 && f.t < 40000 && f.x < 380 && f.y < 180), "photos after the room go out through the door, not across the room's wall"); }
 // lining the video up: the office-trailer walk (X4 0.5 s timelapse, 220 frames at 29.97 fps; X4 started ~2.4 s before the tap)

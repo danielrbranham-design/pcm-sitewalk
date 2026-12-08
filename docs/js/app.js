@@ -870,7 +870,7 @@
       document.getElementById("back").disabled = walk.cursor <= 0;
       const sk = document.getElementById("skip");
       sk.disabled = !cur && !backOut();
-      sk.innerHTML = backOut() ? `Left another way` : photoMode && cur && curPhotos.length ? `Next ${I.next}` : `Skip ${I.next}`;
+      sk.innerHTML = backOut() ? `Other door` : photoMode && cur && curPhotos.length ? `Next ${I.next}` : `Skip ${I.next}`;
       sk.classList.toggle("primary", !!(photoMode && cur && curPhotos.length));
       // thumbnails of phone photos at the current point
       document.getElementById("thumbs").innerHTML = curPhotos.map((s) => `<span class="cap-thumb" style="background-image:url('${s.previewUrl}')"><button data-del="${s.id}" aria-label="Delete this photo">${I.close}</button></span>`).join("");
@@ -896,7 +896,7 @@
       else {
         walk.cursor = pts.indexOf(p) + 1;
         if (p.door) walk.backOut = null;
-        else if (prevPt && prevPt.door && prevPt.id !== p.id) walk.backOut = prevPt.id; // came in through a doorway
+        else if (prevPt && prevPt.door && prevPt.id !== p.id && walk.taps.filter((t) => t.pointId === prevPt.id).length % 2 === 1) walk.backOut = prevPt.id; // came in through a doorway (tapped it an odd number of times = going in; even = already back out)
       }
       await persist();
       const btn = document.getElementById("here");
@@ -959,7 +959,7 @@
       const p = pts[walk.cursor]; if (p) logPoint(p, true);
     };
     document.getElementById("skip").onclick = async () => {
-      const bo = backOut(); if (bo) { walk.log.push({ type: "back-skip", pointId: bo.id, t: Date.now() }); walk.backOut = null; await persist(); toast("OK — you left another way"); return render(true); }
+      const bo = backOut(); if (bo) { walk.log.push({ type: "back-skip", pointId: bo.id, t: Date.now() }); walk.backOut = null; await persist(); toast("OK — you left through another door"); return render(true); }
       const p = pts[walk.cursor]; if (!p) return;
       if (!(photoMode && photos.has(p.id))) walk.log.push({ type: "skip", pointId: p.id, t: Date.now() });
       walk.cursor++; await persist(); render(true);

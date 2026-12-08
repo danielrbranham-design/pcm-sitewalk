@@ -61,6 +61,7 @@
       out.push(T[i]);
       const D = T[i - 1], X = T[i], N = T[i + 1];
       if (!D || !N || !isDoor(D.pointId) || isDoor(X.pointId) || N.pointId === D.pointId) continue;
+      if (T.slice(0, i).filter((t) => t.pointId === D.pointId).length % 2 === 0) continue; // that doorway tap was walking back out, not in
       if (skipped.some((l) => l.pointId === D.pointId && l.t >= X.t && l.t <= N.t)) continue;
       const pd = posOf(D.pointId), px = posOf(X.pointId), pn = posOf(N.pointId);
       if (!pd || !px || !pn || d(px, pn) <= d(px, pd)) continue; // next spot is closer than the door: still in the same room
