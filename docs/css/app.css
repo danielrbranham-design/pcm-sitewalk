@@ -569,3 +569,8 @@ body.inst-test::after { content: "TEST COPY"; position: fixed; top: calc(var(--s
 .floor-arrow .fa-disc svg { width: 30px; height: 30px; }
 .floor-arrow .fa-lbl { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); white-space: nowrap; font: 800 12.5px system-ui, sans-serif; color: #fff; background: rgba(19,23,28,.75); padding: 2px 7px; border-radius: 6px; }
 .floor-arrow .fa-lbl:empty { display: none; }
+
+/* Faint PC mark in the 360 viewer (screen only — shared pictures carry the full strip instead) */
+.v-wm { position: absolute; z-index: 6; right: 12px; top: calc(env(safe-area-inset-top) + 104px); width: 34px; height: 34px; opacity: .6; pointer-events: none;
+  filter: brightness(0) invert(1) drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
+@media (min-width: 900px) { .v-wm { top: auto; bottom: 16px; right: 16px; } }

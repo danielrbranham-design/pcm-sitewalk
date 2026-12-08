@@ -1600,7 +1600,7 @@
     const startHfov = memory.savedHeading != null ? memory.savedHeading.hfov : 100;
     memory.savedHeading = null;
     const canGyro = !!shot && !EMBEDDED && "DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches;
-    $app.innerHTML = `<div class="viewer">
+    $app.innerHTML = `<div class="viewer"><img class="v-wm" src="brand/pcm-mark-256.png" alt="" aria-hidden="true">
       <div class="pano-host" id="panoHost" style="position:absolute;inset:0"></div>
       <div class="v-top">
         <div class="v-row">
