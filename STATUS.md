@@ -39,6 +39,7 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 - iPhone panorama mode.
 - A separate "superintendent mode", checklists, PM reports, office-imports-for-supers hand-off.
 - Keeping originals by default (viewing copies only; originals are an opt-in setting).
+- The PCM logo patch over the spot under the camera (built in 2.9, removed in 2.16.2: didn't look good).
 - Auto-placing capture points: from room tags (not reliable across drawings) or from wall line weights (glass fronts and partitions are drawn like furniture, so rooms can't be told apart). Capture points stay hand-placed.
 - "Draw your route" to place capture points by tracing.
 - Start-at-any-dot / follow-your-direction walk order. The walk stays in capture-point order (Skip, Back, tap a dot to log it out of order).
@@ -48,4 +49,4 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 - iPhone Safari only loads a video that is **on screen** and asked to play. That's why the video is shown during import.
 - Deleting the Home Screen icon **erases that phone's data**. The app now updates itself instead.
 - X4 video footage can be **direction-locked**. The app detects locked vs turns-with-you footage per walk; Align → Whole walk fixes any offset.
-- To keep the walker out of the 360s: mount the camera on a hardhat or hold it high. The logo patch hides what's directly below.
+- To keep the walker out of the 360s: mount the camera on a hardhat or hold it high.
