@@ -151,7 +151,7 @@ body.fullscreen #app { height: 100%; }
 .stage-wrap { position: relative; flex: 1; min-height: 0; }
 .plan-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; background: #cfd5dc; cursor: grab; user-select: none; -webkit-user-select: none; }
 .plan-stage.dragging { cursor: grabbing; }
-.plan-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; box-shadow: 0 6px 30px rgba(0,0,0,.18); background: #fff; }
+.plan-layer { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; background: #fff; } /* no shadow: on a drawing this big it makes iPhone keep an even bigger picture in memory */
 .plan-layer img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; pointer-events: none; }
 .plan-layer img.full { opacity: 0; transition: opacity .3s; }
 .plan-layer img.full.ready { opacity: 1; }
@@ -360,7 +360,13 @@ body.fullscreen #app { height: 100%; }
 .wake { font-size: 12px; font-weight: 800; padding: 5px 9px; border-radius: 999px; white-space: nowrap; flex: none; cursor: pointer; }
 .wake.ok { background: #e6f4ea; color: #1e5b2a; }
 .wake.warn { background: #fff4e5; color: #7a3c00; }
-@media (min-width: 900px) { .capture { flex-direction: column; } .cap-panel { flex-direction: row; align-items: center; } .cap-btn { max-width: 520px; } .cap-last { flex: 1; } .cap-row { width: 420px; } }
+/* iPad landscape / computers: status on top, the big button left, Back/Skip/End to its right (a single crammed row
+   made End walk and "Other door" tiny on an iPad held sideways) */
+@media (min-width: 900px) {
+  .capture { flex-direction: column; }
+  .cap-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); grid-template-areas: "last last" "thumbs thumbs" "btn row" "phone row"; column-gap: 14px; row-gap: 8px; align-items: center; }
+  .cap-last { grid-area: last; } .cap-thumbs { grid-area: thumbs; } .cap-btn { grid-area: btn; } .cap-phone { grid-area: phone; } .cap-row { grid-area: row; align-self: center; }
+}
 /* import / review */
 .steps-list { margin: 0 0 16px; padding-left: 22px; line-height: 1.6; font-size: 15.5px; }
 .review-sum { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
@@ -574,3 +580,8 @@ body.inst-test::after { content: "TEST COPY"; position: fixed; top: calc(var(--s
 .v-wm { position: absolute; z-index: 6; right: 12px; top: calc(env(safe-area-inset-top) + 104px); width: 34px; height: 34px; opacity: .6; pointer-events: none;
   filter: brightness(0) invert(1) drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
 @media (min-width: 900px) { .v-wm { top: auto; bottom: 16px; right: 16px; } }
+
+/* Brighten (☀) in the 360 viewer: bottom-right, above the ‹ › row on phones */
+.v-bright { position: absolute; z-index: 7; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 96px); }
+.v-bright.on { background: #f6c343; color: #13171c; }
+@media (min-width: 900px) { .v-bright { bottom: 64px; right: 14px; } }

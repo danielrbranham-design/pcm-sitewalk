@@ -1597,10 +1597,10 @@
     const vBase = (k) => (vFollow ? frameBearing(k) : vC);
     let off = !shot ? 0 : shot.align != null ? shot.align : frames ? norm(vBase(i) + ((walk.heading && walk.heading.offset) || 0)) : headingOffset(sheet, walk, pointId, shot);
     const startHeading = memory.savedHeading != null ? memory.savedHeading.heading : (memory.lastView[ctx.base] && memory.lastView[ctx.base].pointId === pointId ? memory.lastView[ctx.base].heading : frames ? frameBearing(i) : travelBearing(sheet, pointId));
-    const startHfov = memory.savedHeading != null ? memory.savedHeading.hfov : 100;
+    const startHfov = memory.savedHeading != null ? memory.savedHeading.hfov : undefined; // undefined = a natural view for this screen (see panoFov)
     memory.savedHeading = null;
     const canGyro = !!shot && !EMBEDDED && "DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches;
-    $app.innerHTML = `<div class="viewer"><img class="v-wm" src="brand/pcm-mark-256.png" alt="" aria-hidden="true">
+    $app.innerHTML = `<div class="viewer"><img class="v-wm" src="brand/pcm-mark-256.png" alt="" aria-hidden="true">${shot ? `<button class="glass-btn v-bright" id="brightBtn" aria-pressed="false" aria-label="Brighten dark photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button>` : ""}
       <div class="pano-host" id="panoHost" style="position:absolute;inset:0"></div>
       <div class="v-top">
         <div class="v-row">
@@ -1685,12 +1685,29 @@
       pano.setArrows(list);
     };
     updateArrows();
+    // Brighten: lifts the shadows of dark (early construction) photos. Automatic for photos that look dark until the
+    // person chooses; then their choice sticks for every photo.
+    const brBtn = document.getElementById("brightBtn");
+    if (brBtn && shot && pano.setBright) {
+      const pref = Store.bright(); let on = pref === "on";
+      const ui = () => { brBtn.setAttribute("aria-pressed", on); brBtn.classList.toggle("on", on); };
+      ui(); if (on) pano.setBright(true);
+      if (pref == null && window.panoIsDark) panoIsDark(shot.previewUrl || shot.url).then((dark) => {
+        if (!dark || on || !brBtn.isConnected) return;
+        on = true; ui(); pano.setBright(true);
+        if (!memory.brightTold) { memory.brightTold = true; toast("Dark photo, so it's brightened. Tap ☀ to turn it off.", 3500); }
+      });
+      brBtn.onclick = () => { on = !on; Store.setBright(on ? "on" : "off"); ui(); pano.setBright(on); };
+    }
     // Share this view: a still of exactly what's on screen (redrawn from the 360, so no buttons in it) with a PCM strip
     const svBtn = document.getElementById("shareView");
     if (svBtn) svBtn.onclick = async () => {
       svBtn.disabled = true; toast("Making the picture…");
       try {
-        const blob = await viewImage(shot.url, pano.yaw, pano.pitch, pano.hfov, {
+        // the picture is landscape: use the screen's long-side view (a phone held upright sees ~90° top to bottom)
+        const ph = document.getElementById("panoHost"), pw = ph.clientWidth || 1, phh = ph.clientHeight || 1;
+        const longFov = pw >= phh ? pano.hfov : 2 * Math.atan(Math.tan(pano.hfov * Math.PI / 360) * phh / pw) * 180 / Math.PI;
+        const blob = await viewImage(pano.src || shot.url, pano.yaw, pano.pitch, Math.max(55, Math.min(95, longFov)), {
           title: `${point.label} · ${sheet.number}${sheet.name ? " " + sheet.name : ""}`,
           sub: `${ctx.project.name}${ctx.project.job ? " · Job " + ctx.project.job : ""}`,
           when: `${fmtDate(walk.date)} · ${fmtTime(shot.takenAt, false)} · Facing ${card(heading())}` });
@@ -1897,7 +1914,7 @@
     function loadAll() {
       const ref = panos[master] || panos.A || panos.B;
       const h = ref ? head(ref === panos.A ? "A" : "B") : travelBearing(sheet, st.pt.id);
-      const pi = ref ? ref.pitch : 0, hf = ref ? ref.hfov : 100;
+      const pi = ref ? ref.pitch : 0, hf = ref ? ref.hfov : undefined;
       load("A", h, pi, hf); load("B", h, pi, hf);
       document.getElementById("ptLbl").textContent = st.pt.label;
       const ia = done[st.a].id, ib = done[st.b].id;

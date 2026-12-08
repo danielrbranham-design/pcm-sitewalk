@@ -112,7 +112,12 @@
     }
     _loadFull() {
       if (this._full) return; this._full = true;
-      if (this.o.deferFull && this.imgs[1] && !this.imgs[1].src) this.imgs[1].src = this.o.srcs[1];
+      if (!(this.o.deferFull && this.imgs[1] && !this.imgs[1].src)) return;
+      // Unpack the full-size drawing OFF screen first and swap it in only when it's ready. Setting it on the
+      // on-screen image made iPhone Safari blank the whole drawing for a few seconds while it decoded (~65 MB).
+      const im = new Image(); im.alt = ""; im.draggable = false; im.className = "full"; im.src = this.o.srcs[1];
+      const swap = () => { if (!this.imgs[1] || !this.imgs[1].parentNode) return; this.layer.replaceChild(im, this.imgs[1]); this.imgs[1] = im; requestAnimationFrame(() => im.classList.add("ready")); };
+      (im.decode ? im.decode() : new Promise((r, j) => { im.onload = r; im.onerror = j; })).then(swap, () => {});
     }
     _schedule() { if (!this._pending) { this._pending = true; this._raf = requestAnimationFrame(() => { this._pending = false; this.draw(); }); } }
 

@@ -26,6 +26,9 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 
 - **iPhone storage (v2.15.2):** Safari can refuse to re-save pictures it read back from IndexedDB ("Error preparing Blob/File data…"); capture point edits re-saved the drawing's pictures each time, so on iPhone only the first doorway marking stuck. Drawings' pictures now live in their own store (`sheetfiles`, DB version 2); capture point/scale edits never re-save them. Older drawings move their pictures over on their first save (fresh-copy retry; falls back to the old layout if that fails).
 
+- **iPad (v2.18):** works as the same Home Screen app. Checked at iPad (gen 11) portrait/landscape and iPad mini: no errors; the walk screen in landscape was cramped (fixed: big button left, Back/Skip/End right).
+- **Field notes (Dec 8):** tasks/Fieldwire-style → recommended no (use the GC's system); "pin a note to a spot in a 360" offered as a middle ground, undecided. OneDrive "job files": recommended "add a drawing straight from the job folder" first; a pinned-folders tab only if supers won't leave the app. Both wait on IT consent.
+
 ## Ideas on the table (not built)
 - **Video drop-in:** export the video into the job's OneDrive folder, and the app finds it and offers "Make the photos?" from any device.
 - **Raw-file test:** read the X4's raw `.insv` straight off the memory card and stitch it in the app (no Insta360 software). Needs one sample raw file from Daniel to judge seam quality.

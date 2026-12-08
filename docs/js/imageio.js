@@ -84,7 +84,7 @@
     return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load the PDF reader")); document.head.appendChild(s); });
   }
   async function planVariants(src, w0, h0) {
-    const k = Math.min(1, 4800 / w0, Math.sqrt(15e6 / (w0 * h0)));
+    const k = Math.min(1, 4096 / w0, Math.sqrt(12e6 / (w0 * h0)));
     const W = Math.round(w0 * k), H = Math.round(h0 * k);
     const big = draw(src, W, H);
     const g = big.getContext("2d");
@@ -102,7 +102,7 @@
     const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
     if (!isPdf) {
       const { width, height } = await naturalSize(file);
-      const k = Math.min(1, 4800 / width, Math.sqrt(15e6 / (width * height)));
+      const k = Math.min(1, 4096 / width, Math.sqrt(12e6 / (width * height)));
       const src = await decodeTo(file, Math.round(width * k), Math.round(height * k));
       return [{ ...(await planVariants(src, src.width, src.height)), page: 1 }];
     }
@@ -115,7 +115,7 @@
       onProgress && onProgress(i, n);
       const page = await pdf.getPage(i);
       const v1 = page.getViewport({ scale: 1 });
-      const scale = Math.min(4800 / v1.width, Math.sqrt(15e6 / (v1.width * v1.height)));
+      const scale = Math.min(4096 / v1.width, Math.sqrt(12e6 / (v1.width * v1.height)));
       const vp = page.getViewport({ scale });
       const c = document.createElement("canvas");
       c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);

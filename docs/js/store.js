@@ -120,6 +120,9 @@
   const Store = {
     uid,
     /** Full-size originals are OFF unless turned on in About (viewing copies only by default). */
+    /** Brighten dark 360s: "on" / "off" once chosen; null = automatic (only photos that look dark). */
+    bright() { try { const v = localStorage.getItem("sw-bright"); return v === "on" || v === "off" ? v : null; } catch (e) { return null; } },
+    setBright(v) { try { localStorage.setItem("sw-bright", v); } catch (e) {} },
     keepOriginals() { try { return localStorage.getItem("sw-keep-originals") === "1"; } catch (e) { return false; } },
     /** Finished walks upload to the job's OneDrive folder by themselves (on unless turned off in About). */
     stride() { try { const v = +localStorage.getItem("sw-stride"); return v > 0.4 && v < 1 ? v : 0.72; } catch (e) { return 0.72; } }, // meters per step; learns from path walks

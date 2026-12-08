@@ -108,6 +108,11 @@ How the path is built:
 - **Floor arrows** point toward the next (orange) and previous (white) photo; tap one to go there. They point using the photo's direction, so a photo turned wrong (fix with Align) has arrows turned by the same amount.
 - **Share this view** (share button) makes a normal photo of exactly what's on screen, redrawn from the 360 (no buttons in it), 1600×1000 with a white PCM strip: the PC mark, capture point · drawing, project · job, date · time · facing. Named `job_drawing_point_date.jpg`; on a phone it opens the share sheet (text, email, Files).
 
+### Natural view, Brighten, and big drawings on iPhone
+- **Field of view** is set by the screen's long side (about 90°; zoom out stops at about 110°). Pannellum takes the width across, and 100° across a phone held upright was ~137° top to bottom: a harsh fisheye.
+- **Brighten (☀, bottom right in the viewer)** lifts the shadows of dark early-construction photos (gamma 0.6 on a copy; originals unchanged). Until someone chooses, it turns on by itself for photos that look dark; after a tap, that choice sticks. Share this view uses the brightened picture when it's on.
+- **Black flash while zooming a drawing (iPhone):** the full-size drawing (~65 MB decoded) is now unpacked off screen and swapped in when ready; the layer has no shadow (it made Safari keep an even bigger picture); new drawings are capped at 4096 px / 12 MP.
+
 ### Auto-upload and the timeline
 
 - **Auto-upload.** When you're signed in to Microsoft and the job folder is set, every finished walk uploads to the job folder by itself. There's no backup screen; a small banner shows progress. Anything not uploaded yet (no signal, or not signed in) is retried when the app opens, comes back to the front, or gets signal. It never opens a sign-in page in the background. Turn it off in **Settings → Saving to OneDrive**.
