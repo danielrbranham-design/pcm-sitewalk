@@ -108,6 +108,38 @@
     for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
     return [x0 - m, y0 - m, x1 + m, y1 + m];
   }
+  /** A normal (flat) picture of a 360 as seen from yaw/pitch/hfov, plus a PCM strip along the bottom → JPEG blob. */
+  async function viewImage(src, yaw, pitch, hfov, info) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => rej(new Error("photo didn't load")); i.src = src; });
+    const IW = img.naturalWidth, IH = img.naturalHeight, sc = document.createElement("canvas"); sc.width = IW; sc.height = IH;
+    const sg = sc.getContext("2d"); sg.drawImage(img, 0, 0); const sd = sg.getImageData(0, 0, IW, IH).data;
+    const W = 1600, H = 1000, F = 118; // picture 1600×1000, strip 118 px
+    const c = document.createElement("canvas"); c.width = W; c.height = H + F; const g = c.getContext("2d");
+    const out = g.createImageData(W, H), od = out.data, r = Math.PI / 180;
+    const tx = Math.tan(hfov * r / 2), ty = tx * H / W, cy = Math.cos(yaw * r), sy = Math.sin(yaw * r), cp = Math.cos(pitch * r), sp = Math.sin(pitch * r);
+    for (let y = 0; y < H; y++) {
+      const py = (1 - 2 * (y + 0.5) / H) * ty;
+      for (let x = 0; x < W; x++) {
+        const px = (2 * (x + 0.5) / W - 1) * tx;
+        const y1 = py * cp + sp, z1 = -py * sp + cp; // tilt up/down
+        const x2 = px * cy + z1 * sy, z2 = -px * sy + z1 * cy; // turn left/right
+        const lon = Math.atan2(x2, z2), lat = Math.atan2(y1, Math.hypot(x2, z2));
+        const u = Math.min(IW - 1, Math.max(0, ((lon / (2 * Math.PI) + 0.5) * IW) | 0)), v = Math.min(IH - 1, Math.max(0, ((0.5 - lat / Math.PI) * IH) | 0));
+        const si = (v * IW + u) * 4, oi = (y * W + x) * 4;
+        od[oi] = sd[si]; od[oi + 1] = sd[si + 1]; od[oi + 2] = sd[si + 2]; od[oi + 3] = 255;
+      }
+    }
+    g.putImageData(out, 0, 0);
+    // the strip: white, tan rule on top, PCM logo, what/where/when
+    g.fillStyle = "#fff"; g.fillRect(0, H, W, F); g.fillStyle = "#bb956d"; g.fillRect(0, H, W, 5);
+    try { const m = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = "brand/pcm-mark-256.png"; }); const lh = F - 34, lw = m.naturalWidth * lh / m.naturalHeight; g.drawImage(m, 30, H + 19, lw, lh); g.fillStyle = "#e3e6ea"; g.fillRect(28 + lw + 26, H + 24, 2, F - 40); var tx0 = 28 + lw + 54; } catch (e) { var tx0 = 28; }
+    const font = (w, px) => `${w} ${px}px Inter, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    g.fillStyle = "#0e4b8d"; g.font = font(800, 34); g.fillText(info.title, tx0, H + 50, W - tx0 - 330);
+    g.fillStyle = "#4a5562"; g.font = font(500, 26); g.fillText(info.sub, tx0, H + 92, W - tx0 - 330);
+    g.textAlign = "right"; g.fillStyle = "#4a5562"; g.font = font(600, 24); g.fillText(info.when, W - 28, H + 50);
+    g.fillStyle = "#9aa3ad"; g.font = font(600, 20); g.fillText("SiteWalk 360 · Paulson-Cheek Mechanical", W - 28, H + 92);
+    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/jpeg", 0.9));
+  }
   async function share(blob, filename) {
     const file = new File([blob], filename, { type: blob.type || "application/zip" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -1580,6 +1612,7 @@
           ${!isTrail && done.filter((w2) => ctx.has(w2.id, pointId)).length > 1 ? `<button class="glass-btn" id="tlBtn" aria-label="Timeline: every date at this capture point"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>${done.filter((w2) => ctx.has(w2.id, pointId)).length}</span></button>` : ""}
           ${isTrail && !sheet.sample && !walk.sample ? `<button class="glass-btn" id="fixBtn" aria-label="Wrong spot? Move or hide this photo">${I.pin}<span>Fix</span></button>` : ""}
           ${shot && (!isTrail || walk.mode === "path") ? `<button class="glass-btn" id="alignBtn" aria-label="Align view direction">${I.align}</button>` : ""}
+          ${shot && shot.url ? `<button class="glass-btn" id="shareView" aria-label="Share this view (a photo of what you're looking at)">${I.share}</button>` : ""}
           ${shot && shot.hasOriginal ? `<button class="glass-btn" id="origBtn" aria-label="Save the full-size original">${I.dl}</button>` : ""}
         </div>
         ${done.length > 1 ? `<div class="v-dates" role="group" aria-label="Walk">${done.map((w) => `<button class="glass-btn" data-w="${w.id}" aria-pressed="${w.id === walk.id}" ${(ctx.count(w.id) || (ctx.trails.get(w.id) || []).length) ? "" : 'data-none="1"'}>${walkLabel(w, done)}</button>`).join("")}</div>` : ""}
@@ -1638,6 +1671,34 @@
     raf = requestAnimationFrame(loop);
     // video walks: each step faces the way you were walking (like walking forward); dot walks keep your view direction
     const step = (d) => { const p = seq[i + d]; if (!p) return; memory.savedHeading = { heading: frames ? frameBearing(i + d) : heading(), hfov: pano.hfov }; go(`${ctx.base}/v/${walk.id}/${p.id}`, true); };
+    // Floor arrows in the 360 toward the next and previous photo (tap = go there). They point by this photo's direction,
+    // so a photo that's turned wrong (fix with Align) has arrows turned by the same amount.
+    const posAt = (k) => (frames ? frames[k] : seq[k] && posP(seq[k]));
+    const updateArrows = () => {
+      if (!shot || !pano.setArrows) return;
+      const here0 = posAt(i), list = [];
+      for (const [d, kind] of [[1, "next"], [-1, "prev"]]) {
+        const t = posAt(i + d); if (!here0 || !t || Math.hypot(t.x - here0.x, t.y - here0.y) < 4) continue;
+        const pt = frames ? (frames[i + d].dot ? sheet.points.find((q) => q.id === frames[i + d].key) : null) : seq[i + d];
+        list.push({ kind, yaw: norm(bearing(here0, t) - off + 180) - 180, label: pt ? pt.label : "", onClick: () => step(d) });
+      }
+      pano.setArrows(list);
+    };
+    updateArrows();
+    // Share this view: a still of exactly what's on screen (redrawn from the 360, so no buttons in it) with a PCM strip
+    const svBtn = document.getElementById("shareView");
+    if (svBtn) svBtn.onclick = async () => {
+      svBtn.disabled = true; toast("Making the picture…");
+      try {
+        const blob = await viewImage(shot.url, pano.yaw, pano.pitch, pano.hfov, {
+          title: `${point.label} · ${sheet.number}${sheet.name ? " " + sheet.name : ""}`,
+          sub: `${ctx.project.name}${ctx.project.job ? " · Job " + ctx.project.job : ""}`,
+          when: `${fmtDate(walk.date)} · ${fmtTime(shot.takenAt, false)} · Facing ${card(heading())}` });
+        const safe = (t) => String(t || "").replace(/[^A-Za-z0-9-]+/g, "_").replace(/^_|_$/g, "");
+        await share(blob, `${safe(ctx.project.job || ctx.project.short || "job")}_${safe(sheet.number)}_${safe(point.label)}_${walk.date}.jpg`);
+      } catch (e) { toast("Couldn't make the picture: " + (e.message || e), 5000); }
+      svBtn.disabled = false;
+    };
     // A photo between capture points landed in the wrong spot (its place is an estimate): move it to where it really was, or hide it.
     const fixBtn = document.getElementById("fixBtn");
     if (fixBtn) fixBtn.onclick = async () => {
@@ -1755,7 +1816,7 @@
       if (how === "cancel") return;
       const desired = walk.mode === "path" ? frameBearing(i) : bearing(point, ref);
       const total = norm(desired - pano.yaw);
-      if (how === "photo") { await Store.patchShot(shot.id, { align: total }); off = total; shot.align = total; toast(`${point.label} aligned`); }
+      if (how === "photo") { await Store.patchShot(shot.id, { align: total }); off = total; shot.align = total; toast(`${point.label} aligned`); updateArrows(); }
       else {
         const mode = (walk.heading && walk.heading.mode) || "travel";
         const base = frames ? vBase(i) : mode === "travel" ? travelBearing(sheet, pointId) : 0;
@@ -1764,7 +1825,7 @@
         await Store.saveWalk({ ...raw, heading: heading2 });
         for (const s of await Store.rawShots(walk.id)) if (s.align != null) await Store.saveShot({ ...s, align: null });
         if (!frames) await Store.updateSheet(sheet.id, { heading: heading2 }).catch(() => {});
-        walk.heading = heading2; shot.align = null; off = total;
+        walk.heading = heading2; shot.align = null; off = total; updateArrows();
         toast("Whole walk aligned — also used as the default for new walks");
       }
       lastH = null;
