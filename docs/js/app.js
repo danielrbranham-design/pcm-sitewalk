@@ -23,21 +23,15 @@
   const card = (deg) => COMPASS[Math.round(norm(deg) / 45) % 8];
   /** A short haptic tap to confirm an action without looking (taps at capture points, photo saved, recording started).
       Android: the vibration motor. iPhone (Safari has no vibration API): flipping a hidden toggle switch plays the system haptic (iOS 18+). */
-  const haptic = (() => {
-    let lbl = null;
-    return () => {
-      try { if (navigator.vibrate && navigator.vibrate(35)) return; } catch (e) {}
-      try {
-        if (!lbl) {
-          const inp = document.createElement("input"); inp.type = "checkbox"; inp.setAttribute("switch", ""); inp.id = "hapticSw";
-          inp.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none";
-          lbl = document.createElement("label"); lbl.htmlFor = "hapticSw"; lbl.style.cssText = "position:fixed;left:-9999px;top:0";
-          document.body.append(inp, lbl);
-        }
-        lbl.click();
-      } catch (e) {}
-    };
-  })();
+  const haptic = () => {
+    try { if (navigator.vibrate && navigator.vibrate(35)) return; } catch (e) {}
+    // iPhone: a switch inside its label, added fresh each time, clicked within the tap, then removed (the pattern known to work on iOS 18+)
+    try {
+      const lbl = document.createElement("label"); lbl.ariaHidden = "true"; lbl.style.display = "none";
+      const inp = document.createElement("input"); inp.type = "checkbox"; inp.setAttribute("switch", ""); lbl.appendChild(inp);
+      document.head.appendChild(lbl); lbl.click(); document.head.removeChild(lbl);
+    } catch (e) {}
+  };
   function toast(msg, ms) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), ms || 2400); }
   function qs() { const q = location.hash.split("?")[1] || ""; return Object.fromEntries(new URLSearchParams(q)); }
   function go(h, replace) { if (replace) location.replace(h); else location.hash = h; }
@@ -861,8 +855,8 @@
     }
     // Doorways: after the capture point inside a room you came into through a Doorway, the big button asks you to tap
     // that doorway again on the way back out (so the path goes out the door, not through a wall). Skip = left another way.
-    async function logPoint(p) {
-      haptic(); // first, while it's still part of the tap (iPhone only plays it then)
+    async function logPoint(p, buzzed) {
+      if (!buzzed) haptic(); // first, while it's still part of the tap (iPhone only plays it then)
       const t = Date.now(), prev = walk.taps[walk.taps.length - 1], prevPt = prev && pts.find((q) => q.id === prev.pointId);
       walk.taps.push({ pointId: p.id, t }); walk.log.push({ type: "tap", pointId: p.id, t });
       if (walk.backOut === p.id) walk.backOut = null; // walked back out: carry on to the next capture point (cursor unchanged)
@@ -920,15 +914,16 @@
         <div class="btn-row" style="flex-direction:column">${photoMode ? "" : `<button class="btn primary" data-a="log">I'm at ${esc(p.label)} now</button>`}<button class="btn ${photoMode ? "primary" : ""}" data-a="next">${photoMode ? `Go to ${esc(p.label)}` : "Make it the next capture point"}</button><button class="btn" data-close>Cancel</button></div>`, p.label);
       s.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-a]"); if (!b) return; s.remove();
-        if (b.dataset.a === "log") { startMotion(); logPoint(p); }
+        if (b.dataset.a === "log") { haptic(); startMotion(); logPoint(p, true); }
         else { walk.cursor = pts.indexOf(p); await persist(); render(true); }
       });
     }
     if (!photoMode) document.getElementById("here").onclick = async () => {
+      haptic(); // before anything else in the tap (asking for motion access can use up the tap on iPhone)
       startMotion();
-      if (videoMode && !recording()) { haptic(); walk.rec = { start: Date.now() }; walk.log.push({ type: "rec-start", t: walk.rec.start }); await persist(); return render(false); }
-      const bo = backOut(); if (bo) return logPoint(bo);
-      const p = pts[walk.cursor]; if (p) logPoint(p);
+      if (videoMode && !recording()) { walk.rec = { start: Date.now() }; walk.log.push({ type: "rec-start", t: walk.rec.start }); await persist(); return render(false); }
+      const bo = backOut(); if (bo) return logPoint(bo, true);
+      const p = pts[walk.cursor]; if (p) logPoint(p, true);
     };
     document.getElementById("skip").onclick = async () => {
       const bo = backOut(); if (bo) { walk.log.push({ type: "back-skip", pointId: bo.id, t: Date.now() }); walk.backOut = null; await persist(); toast("OK — you left another way"); return render(true); }
@@ -1052,14 +1047,15 @@
       const bind = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
       bind("reStart", () => { arm = "start"; walk.anchors = []; render(); });
       bind("cancelHere", () => { arm = null; render(); });
-      bind("here", () => { if (!motion.on) motion.start(); placeAnchor.hereAt = Date.now(); arm = "here"; haptic(); render(); }); // the time you pressed it = when you were there
+      bind("here", () => { haptic(); if (!motion.on) motion.start(); placeAnchor.hereAt = Date.now(); arm = "here"; render(); }); // the time you pressed it = when you were there
     }
     document.getElementById("main").onclick = async () => {
+      haptic(); // first in the tap (see capture walk)
       if (!walk.rec || !walk.rec.start) {
         if (!motion.on) motion.start().then((ok) => { if (!ok) toast("Motion sensors are off — the path can't be tracked. Allow motion access and try again.", 5000); render(); });
-        haptic(); walk.rec = { start: Date.now() }; walk.anchors[0].t = walk.rec.start; await persist(); return render();
+        walk.rec = { start: Date.now() }; walk.anchors[0].t = walk.rec.start; await persist(); return render();
       }
-      if (recording()) { if (!motion.on) motion.start(); haptic(); walk.rec.stopAt = Date.now(); arm = "end"; await persist(); render(); }
+      if (recording()) { if (!motion.on) motion.start(); walk.rec.stopAt = Date.now(); arm = "end"; await persist(); render(); }
     };
     // keep the screen awake; save the sensors every few seconds; refresh the step count
     let lock = null; try { if ("wakeLock" in navigator) lock = await navigator.wakeLock.request("screen"); } catch (e) {}
