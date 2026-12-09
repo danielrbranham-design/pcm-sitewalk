@@ -91,22 +91,30 @@
         if (u && !destroyed && u !== curSrc) make(u, false, view);
       },
       set(yaw, pitch, hfov) { try { viewer.setYaw(yaw, false); viewer.setPitch(pitch, false); viewer.setHfov(hfov, false); } catch (e) {} },
-      destroy() { destroyed = true; ro.disconnect(); try { viewer.destroy(); } catch (e) {} wrap.remove(); prev.remove(); loader.remove(); },
+      destroy() { destroyed = true; ro.disconnect(); clearTimeout(rt); try { viewer.destroy(); } catch (e) {} wrap.remove(); prev.remove(); loader.remove(); },
       el: wrap
     };
     // Turning the phone (or resizing the window): keep the same natural view. Pannellum's zoom is the width across,
     // so convert through the screen's long side, and move the zoom-out limit with it.
     let lastW = host.clientWidth, lastH = host.clientHeight;
+    // Only real changes (turning the phone, resizing a window), once the size has settled, and never while the app is in
+    // the background: coming back to the app, iPhone briefly reports odd sizes, and reacting to those zoomed the view
+    // right into a wall.
+    let rt = 0;
     const ro = new ResizeObserver(() => {
-      const w = host.clientWidth, h = host.clientHeight;
-      if (!w || !h || (w === lastW && h === lastH) || !viewer) return;
-      try {
-        const hf = viewer.getHfov(), r = Math.PI / 180;
-        const long = lastW >= lastH ? hf : 2 * Math.atan(Math.tan(hf * r / 2) * lastH / lastW) / r; // what the long side showed
-        lastW = w; lastH = h;
-        const max = fovFor(host, 110);
-        viewer.setHfovBounds([25, max]); viewer.setHfov(Math.min(max, fovFor(host, long)), false);
-      } catch (e) { lastW = w; lastH = h; }
+      clearTimeout(rt);
+      rt = setTimeout(() => {
+        const w = host.clientWidth, h = host.clientHeight;
+        if (document.visibilityState !== "visible" || !w || !h || !viewer || (w === lastW && h === lastH)) return;
+        try {
+          const hf = viewer.getHfov(), r = Math.PI / 180;
+          let long = lastW >= lastH ? hf : 2 * Math.atan(Math.tan(hf * r / 2) * lastH / lastW) / r; // what the long side showed
+          long = Math.max(40, Math.min(110, long));
+          lastW = w; lastH = h;
+          const max = fovFor(host, 110);
+          viewer.setHfovBounds([25, max]); viewer.setHfov(Math.min(max, fovFor(host, long)), false);
+        } catch (e) { lastW = w; lastH = h; }
+      }, 300);
     });
     ro.observe(host);
     make(opt.src, false);

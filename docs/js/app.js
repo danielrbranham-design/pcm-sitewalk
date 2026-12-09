@@ -1833,7 +1833,15 @@
       }
       lastH = null;
     });
-    cleanup = () => { cancelAnimationFrame(raf); window.removeEventListener("keydown", onKey); pano.destroy(); mv.destroy(); };
+    // Back to the app after a while: iPhone may have thrown away the 360's graphics while the app was in the background
+    // (black screen until something redraws). Rebuild this view at the same spot and direction.
+    let hiddenAt = 0, keep = null;
+    const onVis = () => {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); keep = { heading: heading(), hfov: pano.hfov }; return; }
+      if (hiddenAt && Date.now() - hiddenAt > 1500 && keep) { hiddenAt = 0; memory.savedHeading = keep; route(); }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    cleanup = () => { cancelAnimationFrame(raf); window.removeEventListener("keydown", onKey); document.removeEventListener("visibilitychange", onVis); pano.destroy(); mv.destroy(); };
   }
 
   // ---------- COMPARE ----------

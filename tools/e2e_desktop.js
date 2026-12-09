@@ -35,6 +35,16 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok(dl.suggestedFilename() === "26-114_M-101_L1-05_2026-11-17.jpg" && fsz > 50000, `Share this view → a picture named ${dl.suggestedFilename()} (${Math.round(fsz / 1024)} KB)`);
   await p.goto(base + "#/p/cedar/s/m101/compare"); await p.waitForTimeout(2500); await p.screenshot({ path: OUT + "/desk-compare.png" });
   ok((await p.$$("#paneA .pano, #paneB .pano")).length === 2, "compare: two 360s side by side");
+  // phone: leave the app and come back on a 360 (iPhone reports odd sizes meanwhile; the picture may be thrown away)
+  const ph = await (await b.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true })).newPage();
+  ph.on("pageerror", (e) => errs.push(e.message));
+  await ph.goto(base + "#/p/cedar/s/m101/v/m101-2026-11-17/m101-pt05"); await ph.waitForSelector(".pnlm-render-container canvas", { state: "attached" }); await ph.waitForTimeout(2500);
+  const yawA = await ph.evaluate(() => window.__viewer.yaw());
+  const vis = (st) => ph.evaluate((s) => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s }); document.dispatchEvent(new Event("visibilitychange")); }, st);
+  await vis("hidden"); await ph.setViewportSize({ width: 393, height: 2000 }); await ph.waitForTimeout(500); await ph.setViewportSize({ width: 393, height: 852 }); await ph.waitForTimeout(1300);
+  await vis("visible"); await ph.waitForTimeout(3000);
+  const back = await ph.evaluate(() => ({ ok: !!document.querySelector(".v-title") && !!document.querySelector("#mm .plan-stage") && !!document.querySelector(".pnlm-render-container canvas"), yaw: window.__viewer.yaw() }));
+  ok(back.ok && Math.abs(back.yaw - yawA) < 2, `phone: back to the app on a 360 → rebuilt at the same spot and direction (${Math.round(yawA)}° → ${Math.round(back.yaw)}°)`);
   await b.close();
   console.log(errs.length ? "ERRORS:\n" + errs.join("\n") : `\n${n} checks passed, no page errors`);
   if (errs.length) process.exit(1);
