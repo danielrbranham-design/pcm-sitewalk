@@ -483,7 +483,7 @@
     const stage = document.getElementById("stage");
     const lv = memory.lastView[ctx.base];
     const pv = new PlanView(stage, {
-      width: sheet.w, height: sheet.h, srcs: sheet.srcs, mdWidth: sheet.mdWidth, deferFull: true, labels: "zoom",
+      width: sheet.w, height: sheet.h, srcs: sheet.srcs, mdWidth: sheet.mdWidth, deferFull: true, labels: "zoom", pad: 10, alignTop: true,
       initial: (v) => {
         const p = lv && sheet.points.find((x) => x.id === lv.pointId);
         if (p) v.centerOn(p.x, p.y, Math.max(v.fitScale() * 2.2, 0.22));
@@ -560,7 +560,9 @@
       if (done.length > 1) actions.push(`<a class="btn" href="${ctx.base}/compare?a=${done[Math.max(0, wi - 1)].id}&b=${w.id}">${I.compare} Compare</a>`);
       const nTrail = w ? (ctx.trails.get(w.id) || []).length : 0;
       const status = pathWalk ? `<div class="h1">${walkLabel(w, done)} · path walk</div><div class="h2">${trl.length ? `${trl.length} photos along your path — tap anywhere on the blue line` : "Pick the X4 video to put the photos on your path"}</div>`
-        : w ? `<div class="h1">${walkLabel(w, done)} · ${ctx.count(w.id)} of ${sheet.points.length} capture points have photos</div><div class="h2">${nTrail ? `+ ${nTrail} video frames along the route (small blue marks) · ` : ""}${ctx.count(w.id) ? "Tap <b>▶ View this walk</b>, or any ringed capture point to look around there" : "No photos on this walk yet"}${w.sample ? " · sample walk" : ""}</div>`
+        : w ? (ctx.count(w.id) || nTrail
+          ? `<div class="h1">${walkLabel(w, done)}${w.sample ? " · sample" : ""}</div><div class="h2">${ctx.count(w.id)} of ${sheet.points.length} capture points${nTrail ? ` · ${nTrail} along the route` : ""}</div>`
+          : `<div class="h1">${walkLabel(w, done)} · no photos yet</div><div class="h2">Import the video to put the photos on the drawing</div>`)
         : `<div class="h1">${sheet.points.length ? "No walks yet" : "No capture points yet"}</div><div class="h2">${sheet.points.length ? "Start a walk: record with the X4 and tap each capture point as you pass it." : "Drop numbered capture points where photos should be taken."}</div>`;
       const teamHtml = team.length ? `<div class="team-bar"><span>☁ <b>${team.length}</b> team walk${team.length > 1 ? "s" : ""} in OneDrive not on this phone</span><button class="btn sm" id="teamBtn">Show</button></div>` : "";
       hint.innerHTML = `${teamHtml}<div class="grow">${status}</div><div class="hint-actions">${actions.join("")}</div>`;
@@ -574,6 +576,9 @@
       render();
     }
     render();
+    // fit the drawing into the space above the card (it was centered behind it: empty band on top, job hidden below)
+    const fitAboveCard = () => { const hc = document.getElementById("hint"); if (!hc) return; pv.o.insetBottom = hc.offsetHeight + 14; };
+    fitAboveCard(); if (!lv) pv.o.initial(pv);
     if (Shared.on(ctx.project) && ctx.project.shared) {
       pullThenRefresh(ctx.project, ctx.base);
       MS.user().then((u) => (u ? Shared.listWalks(ctx.project) : null)).then((list) => {

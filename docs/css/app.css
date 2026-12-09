@@ -409,7 +409,8 @@ body.fullscreen #app { height: 100%; }
 @media (max-width: 520px) {
   .hint-actions { flex: 1 1 100%; }
   .hint-actions .btn { flex: 1 1 0; white-space: nowrap; justify-content: center; }
-  .hint-actions .btn.primary { flex: 1 1 100%; } /* the main action gets its own full-width row */
+  .hint-actions .btn { padding: 0 10px; font-size: 15px; }
+  .hint-actions .btn.primary { flex: 2 1 0; } /* one row: the main action is the widest */
 }
 .cap-ctrls { bottom: 12px; }
 

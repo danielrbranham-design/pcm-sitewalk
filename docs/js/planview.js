@@ -53,11 +53,15 @@
     // ----- geometry -----
     get vw() { return this.el.clientWidth; }
     get vh() { return this.el.clientHeight; }
-    fitScale() { return Math.min((this.vw - this.o.pad * 2) / this.o.width, (this.vh - this.o.pad * 2) / this.o.height); }
-    fit(animate) { const s = this.fitScale(); this._to(s, (this.vw - this.o.width * s) / 2, (this.vh - this.o.height * s) / 2, animate); }
-    centerOn(x, y, s, animate) { s = s || this.s; this._to(s, this.vw / 2 - x * s, this.vh / 2 - y * s, animate); }
+    /** Height covered at the bottom by a card over the drawing (insetBottom): fitting and centering use the rest. */
+    get vhv() { return Math.max(120, this.vh - (this.o.insetBottom || 0)); }
+    fitScale() { return Math.min((this.vw - this.o.pad * 2) / this.o.width, (this.vhv - this.o.pad * 2) / this.o.height); }
+    fit(animate) { const s = this.fitScale(); this._to(s, (this.vw - this.o.width * s) / 2, this.o.alignTop ? this.o.pad : (this.vhv - this.o.height * s) / 2, animate); }
+    centerOn(x, y, s, animate) { s = s || this.s; this._to(s, this.vw / 2 - x * s, this.vhv / 2 - y * s, animate); }
     fitBounds(x0, y0, x1, y1, animate, maxS) {
-      const s = Math.min(maxS || this.o.maxScale, (this.vw - 80) / Math.max(1, x1 - x0), (this.vh - 80) / Math.max(1, y1 - y0));
+      const s = Math.min(maxS || this.o.maxScale, (this.vw - 80) / Math.max(1, x1 - x0), (this.vhv - 80) / Math.max(1, y1 - y0));
+      // a wide floor on a tall phone: sit it at the top (under the header) instead of floating mid-screen
+      if (this.o.alignTop && (y1 - y0) * s < this.vhv - 60) { this._to(s, this.vw / 2 - (x0 + x1) / 2 * s, 12 - y0 * s, animate); return; }
       this.centerOn((x0 + x1) / 2, (y0 + y1) / 2, s, animate);
     }
     toSheet(sx, sy) { return [(sx - this.tx) / this.s, (sy - this.ty) / this.s]; }
@@ -130,7 +134,7 @@
 
     clusters() {
       const out = [];
-      const R = this.o.cluster ? 26 : 0;
+      const R = this.o.cluster ? 26 * Math.max(0.6, Math.min(1, this.s / 0.3)) : 0; // smaller dots when zoomed out → merge less
       for (const p of this.pins) {
         const [sx, sy] = this.toScreen(p.x, p.y);
         let c = null;
@@ -145,6 +149,8 @@
       const w = this.vw, h = this.vh;
       let html = "";
       const showNums = this.s > 0.34;
+      // zoomed out over a whole floor: smaller, quieter dots (k 0.6–1), so 60 capture points don't turn into a pile of bubbles
+      const k = Math.max(0.6, Math.min(1, this.s / 0.3));
       // route
       if (this.route.length > 1) {
         const pts = this.route.map((p) => this.toScreen(p[0], p[1]).map((v) => v.toFixed(1)).join(",")).join(" ");
@@ -156,7 +162,7 @@
       for (const t of this.trail) {
         const [tx, ty] = this.toScreen(t.x, t.y);
         if (tx < -10 || ty < -10 || tx > w + 10 || ty > h + 10) continue;
-        html += `<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="${t.on ? 7 : 4.5}" fill="${t.on ? "#f26b1d" : "#0e4b8d"}" stroke="#fff" stroke-width="${t.on ? 2.5 : 1.5}"/>`;
+        html += `<circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="${t.on ? 7 : 4.5 * k}" fill="${t.on ? "#f26b1d" : "#0e4b8d"}" stroke="#fff" stroke-width="${t.on ? 2.5 : 1.5 * k}"${!t.on && k < 0.85 ? ' opacity=".55"' : ""}/>`;
       }
       // cone (under pins)
       const sel = this.selected;
@@ -182,8 +188,8 @@
         const p = c.items[0];
         const col = p.color || COL[p.style] || "#0e4b8d";
         if (c.items.length > 1) {
-          html += `<circle cx="${c.sx}" cy="${c.sy}" r="15" fill="${col}" stroke="#fff" stroke-width="3"/>`;
-          html += `<text x="${c.sx}" y="${c.sy + 4.5}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${c.items.length}</text>`;
+          html += `<circle cx="${c.sx}" cy="${c.sy}" r="${Math.round(15 * k)}" fill="${col}" stroke="#fff" stroke-width="${2.5 * k}"/>`;
+          html += `<text x="${c.sx}" y="${c.sy + 4 * k}" text-anchor="middle" font-size="${(12.5 * k).toFixed(1)}" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${c.items.length}</text>`;
           continue;
         }
         const isSel = (sel && sel.id === p.id) || p.style === "sel";
@@ -194,8 +200,8 @@
           html += `<circle cx="${c.sx}" cy="${c.sy}" r="${showNums ? 9 : 7}" fill="#fff" stroke="#6b7682" stroke-width="2.5" stroke-dasharray="3 2.5"/>`;
         } else {
           if (isSel) html += `<circle cx="${c.sx}" cy="${c.sy}" r="18" fill="${sel && sel.color || "#f26b1d"}" opacity=".25"/>`;
-          const r = isSel ? 11 : (showNums || p.style === "done" ? 10 : 7);
-          if (p.ring && !isSel) html += dot(c.sx, c.sy, r + 4.5, "#fff", "#f26b1d", 3, p.door); // has photos: tap to look around
+          const r = isSel ? 11 : (showNums || p.style === "done" ? 10 : 7) * k;
+          if (p.ring && !isSel) html += dot(c.sx, c.sy, r + 3.5 * k, "#fff", "#f26b1d", 2.5 * k, p.door); // has photos: tap to look around
           html += dot(c.sx, c.sy, r, isSel ? (sel && sel.color || "#f26b1d") : col, "#fff", isSel ? 3.5 : 2.5, p.door, p.dim);
           if (p.style === "done") html += `<path d="M${c.sx - 4.5},${c.sy} l3,3.2 l6,-6.4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
           else if (showNums && p.n != null && !p.label) html += `<text x="${c.sx}" y="${c.sy + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">${p.n}</text>`;
