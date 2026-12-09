@@ -487,8 +487,15 @@
       initial: (v) => {
         const p = lv && sheet.points.find((x) => x.id === lv.pointId);
         if (p) v.centerOn(p.x, p.y, Math.max(v.fitScale() * 2.2, 0.22));
-        else if (sheet.points.length > 1) v.fitBounds(...bounds(sheet.points, sheet.pxPerMeter ? sheet.pxPerMeter * 3 : Math.max(sheet.w, sheet.h) * 0.04), false, 0.5);
-        else v.fit();
+        else {
+          // Open filled, not letterboxed: a wide sheet on a phone held upright would fill only the top half. Fit the walked
+          // area (or the whole sheet) to the screen's HEIGHT and let the sides run off — swipe for them; ⛶ shows it all.
+          const [x0, y0, x1, y1] = sheet.points.length > 1 ? bounds(sheet.points, sheet.pxPerMeter ? sheet.pxPerMeter * 3 : Math.max(sheet.w, sheet.h) * 0.04) : [0, 0, sheet.w, sheet.h];
+          const byW = (v.vw - 24) / (x1 - x0), byH = (v.vhv - 24) / (y1 - y0);
+          if (byH > byW * 1.15) { v.centerOn((x0 + x1) / 2, (y0 + y1) / 2, Math.min(byH, byW * (sheet.points.length > 1 ? 3 : 2.4), sheet.points.length > 1 ? 0.5 : 1)); if (v.ty > 10) v._to(v.s, v.tx, 10); }
+          else if (sheet.points.length > 1) v.fitBounds(x0, y0, x1, y1, false, 0.5);
+          else v.fit();
+        }
       },
       onPin: (p) => {
         const w = done[wi];
@@ -577,7 +584,10 @@
     }
     render();
     // fit the drawing into the space above the card (it was centered behind it: empty band on top, job hidden below)
-    const fitAboveCard = () => { const hc = document.getElementById("hint"); if (!hc) return; pv.o.insetBottom = hc.offsetHeight + 14; };
+    const fitAboveCard = () => {
+      const hc = document.getElementById("hint"); if (!hc) return; pv.o.insetBottom = hc.offsetHeight + 14;
+      const fc = stage.querySelector(".float-ctrls"); if (fc && innerWidth < 900) fc.style.bottom = hc.offsetHeight + 26 + "px"; // zoom buttons (and ⛶ whole sheet) above the card, not behind it
+    };
     fitAboveCard(); if (!lv) pv.o.initial(pv);
     if (Shared.on(ctx.project) && ctx.project.shared) {
       pullThenRefresh(ctx.project, ctx.base);
