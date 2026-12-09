@@ -489,13 +489,13 @@
         const p = lv && sheet.points.find((x) => x.id === lv.pointId);
         if (p) v.centerOn(p.x, p.y, Math.max(v.fitScale() * 2.2, 0.22));
         else {
-          // Open balanced on an upright phone: the walk (or sheet) zoomed in ~1.6–1.8× past fitting its width, so labels
-          // read and the paper fills most of the screen, centred with an even margin. Sides trim a little — ⛶ shows it all.
+          // Open balanced on an upright phone: the whole walk across the width (an empty sheet a touch past its width),
+          // paper centred with an even margin — the overview first; pinch in for labels. ⛶ shows the whole sheet.
           const walked = sheet.points.length > 1;
           const [x0, y0, x1, y1] = walked ? bounds(sheet.points, sheet.pxPerMeter ? sheet.pxPerMeter * 3 : Math.max(sheet.w, sheet.h) * 0.04) : [0, 0, sheet.w, sheet.h];
           const byW = (v.vw - 24) / (x1 - x0), byH = (v.vhv - 24) / (y1 - y0);
           if (byH > byW * 1.15) {
-            const sc = Math.min(byH, byW * (walked ? 1.6 : 1.8), walked ? 0.5 : 1);
+            const sc = Math.min(byH, byW * (walked ? 1.05 : 1.2), walked ? 0.5 : 1);
             v.centerOn((x0 + x1) / 2, (y0 + y1) / 2, sc);
             const hh = sheet.h * sc; let ty = v.ty;
             if (hh <= v.vhv) ty = (v.vhv - hh) / 2; else ty = Math.min(0, Math.max(v.vhv - hh, ty)); // paper centred in the space, never a gap on one side
@@ -2592,13 +2592,21 @@
     setTimeout(autoUpload, 3000); // anything finished but not backed up yet
     if ("serviceWorker" in navigator && location.protocol !== "file:" && !EMBEDDED) {
       // a new version finished downloading in the background → switch to it now (not in the middle of a walk or an import)
+      // Never pull the screen out from under a tap: switch only if nothing has been touched since the app opened or came
+      // back to the front, otherwise the next time it goes to the background (invisible). Not during a walk/import/edit.
       const hadController = !!navigator.serviceWorker.controller;
-      let reloaded = false;
+      let reloaded = false, pending = false, touched = false;
+      document.addEventListener("pointerdown", () => { touched = true; }, true);
+      const busy = () => /\/(walk|import|edit)\//.test((location.hash || "") + "/") || !!document.querySelector(".scrim, .markup");
+      const switchNow = () => { if (reloaded) return; reloaded = true; location.reload(); };
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (!hadController || reloaded) return;
-        const h = location.hash || "";
-        if (/\/(walk|import|edit)\//.test(h + "/") || document.querySelector(".scrim")) { toast("App updated — it'll switch to the new version next time you open it.", 4000); return; }
-        reloaded = true; location.reload();
+        if (busy()) { toast("App updated — it'll switch to the new version next time you open it.", 4000); return; }
+        if (document.visibilityState === "hidden" || !touched) switchNow(); else pending = true;
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden") { if (pending && !busy()) switchNow(); }
+        else touched = false; // back at the front: a fresh start until the next tap
       });
       navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((r) => {
         r.update().catch(() => {});
