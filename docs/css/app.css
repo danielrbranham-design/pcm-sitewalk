@@ -568,17 +568,9 @@ body.inst-test::after { content: "TEST COPY"; position: fixed; top: calc(var(--s
 /* "Move this photo": the drawing to tap the real spot on */
 .fix-map { position: relative; height: min(56vh, 520px); border-radius: 12px; overflow: hidden; background: #cfd5dc; }
 
-/* Floor arrows in the 360: toward the next (orange) and previous (white) photo */
-.pnlm-hotspot-base.floor-arrow { width: 40px; height: 40px; cursor: pointer; }
-.floor-arrow .fa-disc { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(242,107,29,.85); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); border: 2px solid #fff; transform: perspective(200px) rotateX(38deg); }
-.floor-arrow.prev .fa-disc { background: rgba(255,255,255,.8); color: #13171c; border-color: rgba(19,23,28,.25); width: 32px; height: 32px; margin: 4px; }
-.floor-arrow .fa-disc svg { width: 20px; height: 20px; }
-.floor-arrow .fa-lbl { position: absolute; left: 50%; top: 42px; transform: translateX(-50%); white-space: nowrap; font: 800 11px system-ui, sans-serif; color: #fff; background: rgba(19,23,28,.7); padding: 1px 6px; border-radius: 5px; }
-.floor-arrow .fa-lbl:empty { display: none; }
 
 /* Faint PC mark in the 360 viewer (screen only — shared pictures carry the full strip instead) */
-.v-wm { position: absolute; z-index: 6; right: 12px; top: calc(env(safe-area-inset-top) + 104px); width: 34px; height: 34px; opacity: .6; pointer-events: none;
-  filter: brightness(0) invert(1) drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
+.v-wm { position: absolute; z-index: 6; right: 12px; top: calc(env(safe-area-inset-top) + 104px); width: 34px; height: 34px; opacity: .6; pointer-events: none; }
 @media (min-width: 900px) { .v-wm { top: auto; bottom: 16px; right: 16px; } }
 
 /* Brighten (☀) in the 360 viewer: bottom-right, above the ‹ › row on phones */

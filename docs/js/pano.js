@@ -50,25 +50,7 @@
     loader.innerHTML = `<div class="spinner"></div><div class="msg">Loading 360°…</div>`;
     if (opt.compact) loader.querySelector(".msg").remove();
     host.appendChild(loader);
-    let destroyed = false, triedFallback = false, viewer = null, loaded = false, arrows = [], shown = [];
-    // floor arrows toward the next / previous photo: [{yaw, label, kind: "next"|"prev", onClick}]
-    function applyArrows() {
-      if (!viewer || !loaded) return;
-      for (const id of shown) { try { viewer.removeHotSpot(id); } catch (e) {} }
-      shown = [];
-      // on the floor, but well inside the picture: a wide, short screen sees less floor than a phone held upright
-      let pitch = -24;
-      try { const w = wrap.clientWidth, h = wrap.clientHeight, hf = viewer.getHfov(); const vf = 2 * Math.atan(Math.tan(hf * Math.PI / 360) * h / w) * 180 / Math.PI; pitch = -Math.min(24, vf * 0.3); } catch (e) {}
-      arrows.forEach((a, k) => {
-        const id = "arr" + k + "-" + Date.now();
-        try {
-          viewer.addHotSpot({ id, pitch, yaw: a.yaw, cssClass: "floor-arrow " + (a.kind || ""), clickHandlerFunc: (e) => { if (e && e.stopPropagation) e.stopPropagation(); a.onClick(); },
-            createTooltipFunc: (div) => { div.innerHTML = `<span class="fa-disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></span><span class="fa-lbl"></span>`; div.querySelector(".fa-lbl").textContent = a.label || ""; div.setAttribute("role", "button"); div.setAttribute("aria-label", (a.kind === "prev" ? "Back to " : "Go to ") + (a.label || "next photo")); } });
-          shown.push(id);
-        } catch (e) {}
-      });
-    }
-
+    let destroyed = false, triedFallback = false, viewer = null, loaded = false;
     let curSrc = opt.src;
     function make(src, lowres, view) {
       curSrc = src;
@@ -82,7 +64,7 @@
       viewer.on("load", () => {
         if (destroyed) return;
         prev.classList.add("gone"); loader.remove();
-        loaded = true; applyArrows();
+        loaded = true;
         api.lowres = lowres;
         if (opt.onLoad) opt.onLoad(api, lowres);
       });
@@ -100,7 +82,6 @@
       get yaw() { try { return viewer.getYaw(); } catch (e) { return opt.yaw || 0; } },
       get pitch() { try { return viewer.getPitch(); } catch (e) { return 0; } },
       get hfov() { try { return viewer.getHfov(); } catch (e) { return 100; } },
-      setArrows(list) { arrows = list || []; applyArrows(); },
       get src() { return curSrc; },
       /** Brighten on/off: swaps in a brightened copy (or the original), keeping where you're looking. */
       async setBright(on) {
@@ -125,7 +106,6 @@
         lastW = w; lastH = h;
         const max = fovFor(host, 110);
         viewer.setHfovBounds([25, max]); viewer.setHfov(Math.min(max, fovFor(host, long)), false);
-        applyArrows(); // the floor arrows sit relative to how much floor is in view
       } catch (e) { lastW = w; lastH = h; }
     });
     ro.observe(host);

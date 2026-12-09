@@ -104,8 +104,7 @@ How the path is built:
 - On the drawing the path is a blue line. **Tap anywhere on it** for the 360 from that spot, and ‹ › walks along it. **Align → Whole walk** sets the view direction if it's off.
 - It's experimental. Accuracy depends on drift (likely a few meters on long walks). A native app could use Apple's ARKit for centimeter tracking.
 
-### In the 360 viewer: floor arrows and Share this view
-- **Floor arrows** point toward the next (orange) and previous (white) photo; tap one to go there. They point using the photo's direction, so a photo turned wrong (fix with Align) has arrows turned by the same amount.
+### In the 360 viewer: Share this view
 - **Share this view** (share button) makes a normal photo of exactly what's on screen, redrawn from the 360 (no buttons in it), 1600×1000 with a white PCM strip: the PC mark, capture point · drawing, project · job, date · time · facing. Named `job_drawing_point_date.jpg`; on a phone it opens the share sheet (text, email, Files).
 
 ### Natural view, Brighten, and big drawings on iPhone

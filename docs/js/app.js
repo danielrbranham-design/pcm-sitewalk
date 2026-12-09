@@ -1600,7 +1600,7 @@
     const startHfov = memory.savedHeading != null ? memory.savedHeading.hfov : undefined; // undefined = a natural view for this screen (see panoFov)
     memory.savedHeading = null;
     const canGyro = !!shot && !EMBEDDED && "DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches;
-    $app.innerHTML = `<div class="viewer"><img class="v-wm" src="brand/pcm-mark-256.png" alt="" aria-hidden="true">${shot ? `<button class="glass-btn v-bright" id="brightBtn" aria-pressed="false" aria-label="Brighten dark photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button>` : ""}
+    $app.innerHTML = `<div class="viewer"><img class="v-wm" src="brand/pcm-mark-white.png" alt="" aria-hidden="true">${shot ? `<button class="glass-btn v-bright" id="brightBtn" aria-pressed="false" aria-label="Brighten dark photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button>` : ""}
       <div class="pano-host" id="panoHost" style="position:absolute;inset:0"></div>
       <div class="v-top">
         <div class="v-row">
@@ -1671,20 +1671,6 @@
     raf = requestAnimationFrame(loop);
     // video walks: each step faces the way you were walking (like walking forward); dot walks keep your view direction
     const step = (d) => { const p = seq[i + d]; if (!p) return; memory.savedHeading = { heading: frames ? frameBearing(i + d) : heading(), hfov: pano.hfov }; go(`${ctx.base}/v/${walk.id}/${p.id}`, true); };
-    // Floor arrows in the 360 toward the next and previous photo (tap = go there). They point by this photo's direction,
-    // so a photo that's turned wrong (fix with Align) has arrows turned by the same amount.
-    const posAt = (k) => (frames ? frames[k] : seq[k] && posP(seq[k]));
-    const updateArrows = () => {
-      if (!shot || !pano.setArrows) return;
-      const here0 = posAt(i), list = [];
-      for (const [d, kind] of [[1, "next"], [-1, "prev"]]) {
-        const t = posAt(i + d); if (!here0 || !t || Math.hypot(t.x - here0.x, t.y - here0.y) < 4) continue;
-        const pt = frames ? (frames[i + d].dot ? sheet.points.find((q) => q.id === frames[i + d].key) : null) : seq[i + d];
-        list.push({ kind, yaw: norm(bearing(here0, t) - off + 180) - 180, label: pt ? pt.label : "", onClick: () => step(d) });
-      }
-      pano.setArrows(list);
-    };
-    updateArrows();
     // Brighten: lifts the shadows of dark (early construction) photos. Automatic for photos that look dark until the
     // person chooses; then their choice sticks for every photo.
     const brBtn = document.getElementById("brightBtn");
@@ -1833,7 +1819,7 @@
       if (how === "cancel") return;
       const desired = walk.mode === "path" ? frameBearing(i) : bearing(point, ref);
       const total = norm(desired - pano.yaw);
-      if (how === "photo") { await Store.patchShot(shot.id, { align: total }); off = total; shot.align = total; toast(`${point.label} aligned`); updateArrows(); }
+      if (how === "photo") { await Store.patchShot(shot.id, { align: total }); off = total; shot.align = total; toast(`${point.label} aligned`); }
       else {
         const mode = (walk.heading && walk.heading.mode) || "travel";
         const base = frames ? vBase(i) : mode === "travel" ? travelBearing(sheet, pointId) : 0;
@@ -1842,7 +1828,7 @@
         await Store.saveWalk({ ...raw, heading: heading2 });
         for (const s of await Store.rawShots(walk.id)) if (s.align != null) await Store.saveShot({ ...s, align: null });
         if (!frames) await Store.updateSheet(sheet.id, { heading: heading2 }).catch(() => {});
-        walk.heading = heading2; shot.align = null; off = total; updateArrows();
+        walk.heading = heading2; shot.align = null; off = total;
         toast("Whole walk aligned — also used as the default for new walks");
       }
       lastH = null;

@@ -42,6 +42,7 @@ How the app works is in README.md; how to change, test and ship it is in CLAUDE.
 - iPhone panorama mode.
 - A separate "superintendent mode", checklists, PM reports, office-imports-for-supers hand-off.
 - Keeping originals by default (viewing copies only; originals are an opt-in setting).
+- Floor arrows in the 360 toward the next/previous photo (built 2.17, removed 2.18.2: didn't add anything; ‹ › does the job).
 - The PCM logo patch over the spot under the camera (built in 2.9, removed in 2.16.2: didn't look good).
 - Auto-placing capture points: from room tags (not reliable across drawings) or from wall line weights (glass fronts and partitions are drawn like furniture, so rooms can't be told apart). Capture points stay hand-placed.
 - "Draw your route" to place capture points by tracing.

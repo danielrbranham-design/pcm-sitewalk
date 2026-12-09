@@ -27,16 +27,12 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   ok(sz[0].startsWith("400%") && Math.abs(sz[1] - 16 / 9) < 0.05, "timeline shows each date as a normal view (a slice of the 360), not the whole warped panorama");
   await p.keyboard.press("Escape"); await p.waitForTimeout(400); ok(!(await p.$(".tl-overlay")) && p.url().includes("/v/"), "Esc closes the timeline (stays in the viewer)");
   await p.keyboard.press("Escape"); await p.waitForTimeout(900); ok(!p.url().includes("/v/"), "Esc again closes the viewer");
-  // floor arrows + share this view
+  // share this view
   await p.goto(base + "#/p/cedar/s/m101/v/m101-2026-11-17/m101-pt05"); await p.waitForSelector(".pnlm-render-container canvas", { state: "attached" }); await p.waitForTimeout(2500);
-  const arr = await p.$$eval(".floor-arrow", (e) => e.map((x) => x.className.includes("next") ? "next:" + x.textContent : "prev:" + x.textContent));
-  ok(arr.includes("next:L1-06") && arr.includes("prev:L1-04"), `floor arrows toward the next and previous capture point (${arr.join(", ")})`);
   const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#shareView")]);
   const fp = OUT + "/desk-shareview.jpg"; await dl.saveAs(fp);
   const fsz = require("fs").statSync(fp).size;
   ok(dl.suggestedFilename() === "26-114_M-101_L1-05_2026-11-17.jpg" && fsz > 50000, `Share this view → a picture named ${dl.suggestedFilename()} (${Math.round(fsz / 1024)} KB)`);
-  await p.evaluate(() => { const a = document.querySelector(".floor-arrow.next"); a.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); a.click(); }); await p.waitForTimeout(1800);
-  ok((await p.textContent(".v-title")).includes("L1-06"), "click the arrow → next photo");
   await p.goto(base + "#/p/cedar/s/m101/compare"); await p.waitForTimeout(2500); await p.screenshot({ path: OUT + "/desk-compare.png" });
   ok((await p.$$("#paneA .pano, #paneB .pano")).length === 2, "compare: two 360s side by side");
   await b.close();
