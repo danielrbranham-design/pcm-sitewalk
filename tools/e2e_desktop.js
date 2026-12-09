@@ -33,6 +33,17 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const fp = OUT + "/desk-shareview.jpg"; await dl.saveAs(fp);
   const fsz = require("fs").statSync(fp).size;
   ok(/^26-114_M-101_2026-11-17_\d{4}\.jpg$/.test(dl.suggestedFilename()) && fsz > 50000, `Share this view → a picture named ${dl.suggestedFilename()} (${Math.round(fsz / 1024)} KB)`);
+  // mark up: draw on the held view, undo, share the marked-up picture, Esc leaves markup (not the viewer)
+  const ym = await p.evaluate(() => window.__viewer.yaw()); await p.click("#markBtn"); await p.waitForSelector(".markup canvas");
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector(".v-top")).display === "none"), "Mark up: bars hide so a screen share shows just the photo");
+  const pen = async (pts) => { await p.mouse.move(pts[0][0], pts[0][1]); await p.mouse.down(); for (const q of pts.slice(1)) await p.mouse.move(q[0], q[1], { steps: 6 }); await p.mouse.up(); };
+  await pen([[600, 350], [760, 360], [700, 480]]); await p.click('.mk-color[aria-label="Yellow pen"]'); await pen([[300, 600], [500, 600]]);
+  ok(Math.abs((await p.evaluate(() => window.__viewer.yaw())) - ym) < 0.5 && !(await p.$eval("#mkUndo", (e) => e.disabled)), "drawing marks the photo and the 360 holds still underneath");
+  await p.keyboard.press("Control+z"); await p.waitForTimeout(150);
+  const [dm] = await Promise.all([p.waitForEvent("download"), p.click("#mkShare")]);
+  ok(/_markup\.jpg$/.test(dm.suggestedFilename()), `Share the markup → ${dm.suggestedFilename()}`);
+  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+  ok(!(await p.$(".markup")) && p.url().includes("/v/"), "Esc leaves markup and stays in the 360");
   await p.goto(base + "#/p/cedar/s/m101/compare"); await p.waitForTimeout(2500); await p.screenshot({ path: OUT + "/desk-compare.png" });
   ok((await p.$$("#paneA .pano, #paneB .pano")).length === 2, "compare: two 360s side by side");
   // phone: leave the app and come back on a 360 (iPhone reports odd sizes meanwhile; the picture may be thrown away)

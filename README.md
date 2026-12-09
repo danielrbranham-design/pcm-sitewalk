@@ -109,6 +109,7 @@ How the path is built:
 
 ### Natural view, Brighten, and big drawings on iPhone
 - **Field of view** is set by the screen's long side (about 90°; zoom out stops at about 110°). Pannellum takes the width across, and 100° across a phone held upright was ~137° top to bottom: a harsh fisheye.
+- **Mark up (pen, bottom right in the viewer)** — for talking through a photo on a Teams screen share. The view holds still, the bars get out of the way, and you draw on it (finger or mouse): red, yellow or white pen, Undo (also Ctrl/⌘+Z), Clear. **Share** saves the marked-up picture (same PCM strip, the screen's shape, file name ends `_markup`). **Done** or Esc goes back to looking around. Markups aren't stored with the walk.
 - **Brighten (☀, bottom right in the viewer)** lifts the shadows of dark early-construction photos (gamma 0.6 on a copy; originals unchanged). Until someone chooses, it turns on by itself for photos that look dark; after a tap, that choice sticks. Share this view uses the brightened picture when it's on.
 - **Black flash while zooming a drawing (iPhone):** the full-size drawing (~65 MB decoded) is now unpacked off screen and swapped in when ready; the layer has no shadow (it made Safari keep an even bigger picture); new drawings are capped at 4096 px / 12 MP.
 

@@ -109,11 +109,11 @@
     return [x0 - m, y0 - m, x1 + m, y1 + m];
   }
   /** A normal (flat) picture of a 360 as seen from yaw/pitch/hfov, plus a PCM strip along the bottom → JPEG blob. */
-  async function viewImage(src, yaw, pitch, hfov, info) {
+  async function viewImage(src, yaw, pitch, hfov, info, opt = {}) {
     const img = await new Promise((res, rej) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => rej(new Error("photo didn't load")); i.src = src; });
     const IW = img.naturalWidth, IH = img.naturalHeight, sc = document.createElement("canvas"); sc.width = IW; sc.height = IH;
     const sg = sc.getContext("2d"); sg.drawImage(img, 0, 0); const sd = sg.getImageData(0, 0, IW, IH).data;
-    const W = 1600, H = 1000, F = 118; // picture 1600×1000, strip 118 px
+    const W = opt.W || 1600, H = opt.H || 1000, F = 118; // picture 1600×1000 (or the screen's shape for a markup), strip 118 px
     const c = document.createElement("canvas"); c.width = W; c.height = H + F; const g = c.getContext("2d");
     const out = g.createImageData(W, H), od = out.data, r = Math.PI / 180;
     const tx = Math.tan(hfov * r / 2), ty = tx * H / W, cy = Math.cos(yaw * r), sy = Math.sin(yaw * r), cp = Math.cos(pitch * r), sp = Math.sin(pitch * r);
@@ -130,14 +130,15 @@
       }
     }
     g.putImageData(out, 0, 0);
+    if (opt.draw) opt.draw(g, W, H); // markup lines
     // the strip: white, tan rule on top, PCM logo, what/where/when
     g.fillStyle = "#fff"; g.fillRect(0, H, W, F); g.fillStyle = "#bb956d"; g.fillRect(0, H, W, 5);
     try { const m = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = "brand/pcm-mark-256.png"; }); const lh = F - 34, lw = m.naturalWidth * lh / m.naturalHeight; g.drawImage(m, 30, H + 19, lw, lh); g.fillStyle = "#e3e6ea"; g.fillRect(28 + lw + 26, H + 24, 2, F - 40); var tx0 = 28 + lw + 54; } catch (e) { var tx0 = 28; }
     const font = (w, px) => `${w} ${px}px Inter, -apple-system, "Segoe UI", Roboto, sans-serif`;
     g.fillStyle = "#0e4b8d"; g.font = font(800, 34); g.fillText(info.title, tx0, H + 50, W - tx0 - 330);
-    g.fillStyle = "#4a5562"; g.font = font(500, 26); g.fillText(info.sub, tx0, H + 92, W - tx0 - 330);
+    g.fillStyle = "#4a5562"; g.font = font(500, 26); g.fillText(info.sub, tx0, H + 92, W - tx0 - (W >= 1400 ? 330 : 28));
     g.textAlign = "right"; g.fillStyle = "#4a5562"; g.font = font(600, 24); g.fillText(info.when, W - 28, H + 50);
-    g.fillStyle = "#9aa3ad"; g.font = font(600, 20); g.fillText("SiteWalk 360 · Paulson-Cheek Mechanical", W - 28, H + 92);
+    if (W >= 1400) { g.fillStyle = "#9aa3ad"; g.font = font(600, 20); g.fillText("SiteWalk 360 · Paulson-Cheek Mechanical", W - 28, H + 92); } // a tall (phone) picture: the logo says it
     return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/jpeg", 0.9));
   }
   async function share(blob, filename) {
@@ -1621,7 +1622,7 @@
     const startHfov = memory.savedHeading != null ? memory.savedHeading.hfov : undefined; // undefined = a natural view for this screen (see panoFov)
     memory.savedHeading = null;
     const canGyro = !!shot && !EMBEDDED && "DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches;
-    $app.innerHTML = `<div class="viewer">${shot ? `<button class="glass-btn v-bright" id="brightBtn" aria-pressed="false" aria-label="Brighten dark photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button>` : ""}
+    $app.innerHTML = `<div class="viewer">${shot && shot.url ? `<button class="glass-btn v-mark" id="markBtn" aria-label="Mark up: draw on what you're looking at"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z"/><path d="M14 7l3 3"/></svg></button>` : ""}${shot ? `<button class="glass-btn v-bright" id="brightBtn" aria-pressed="false" aria-label="Brighten dark photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button>` : ""}
       <div class="pano-host" id="panoHost" style="position:absolute;inset:0"></div>
       <div class="v-top">
         <div class="v-row">
@@ -1706,6 +1707,15 @@
       });
       brBtn.onclick = () => { on = !on; Store.setBright(on ? "on" : "off"); ui(); pano.setBright(on); };
     }
+    const viewInfo = () => ({
+      title: `${sheet.number}${sheet.name ? " · " + sheet.name : ""}`,
+      sub: `${ctx.project.name}${ctx.project.job ? " · Job " + ctx.project.job : ""}`,
+      when: `${fmtDate(walk.date)} · ${fmtTime(shot.takenAt, false)} · Facing ${card(heading())}` });
+    const viewName = (tag = "") => { // no capture point label: it means nothing to whoever gets the picture
+      const safe = (t) => String(t || "").replace(/[^A-Za-z0-9-]+/g, "_").replace(/^_|_$/g, "");
+      const tk = new Date(shot.takenAt || Date.now()), hm = String(tk.getHours()).padStart(2, "0") + String(tk.getMinutes()).padStart(2, "0");
+      return `${safe(ctx.project.job || ctx.project.short || "job")}_${safe(sheet.number)}_${walk.date}_${hm}${tag}.jpg`;
+    };
     // Share this view: a still of exactly what's on screen (redrawn from the 360, so no buttons in it) with a PCM strip
     const svBtn = document.getElementById("shareView");
     if (svBtn) svBtn.onclick = async () => {
@@ -1714,15 +1724,75 @@
         // the picture is landscape: use the screen's long-side view (a phone held upright sees ~90° top to bottom)
         const ph = document.getElementById("panoHost"), pw = ph.clientWidth || 1, phh = ph.clientHeight || 1;
         const longFov = pw >= phh ? pano.hfov : 2 * Math.atan(Math.tan(pano.hfov * Math.PI / 360) * phh / pw) * 180 / Math.PI;
-        const blob = await viewImage(pano.src || shot.url, pano.yaw, pano.pitch, Math.max(55, Math.min(95, longFov)), {
-          title: `${sheet.number}${sheet.name ? " · " + sheet.name : ""}`,
-          sub: `${ctx.project.name}${ctx.project.job ? " · Job " + ctx.project.job : ""}`,
-          when: `${fmtDate(walk.date)} · ${fmtTime(shot.takenAt, false)} · Facing ${card(heading())}` });
-        const safe = (t) => String(t || "").replace(/[^A-Za-z0-9-]+/g, "_").replace(/^_|_$/g, "");
-        const tk = new Date(shot.takenAt || Date.now()), hm = String(tk.getHours()).padStart(2, "0") + String(tk.getMinutes()).padStart(2, "0");
-        await share(blob, `${safe(ctx.project.job || ctx.project.short || "job")}_${safe(sheet.number)}_${walk.date}_${hm}.jpg`); // no capture point label: it means nothing to whoever gets the picture
+        const blob = await viewImage(pano.src || shot.url, pano.yaw, pano.pitch, Math.max(55, Math.min(95, longFov)), viewInfo());
+        await share(blob, viewName());
       } catch (e) { toast("Couldn't make the picture: " + (e.message || e), 5000); }
       svBtn.disabled = false;
+    };
+    // Mark up: hold the view still and draw on it — circle the pump while you talk it through on a Teams screen share.
+    // The 360 stays put underneath (the drawing layer takes every touch), the buttons and bars get out of the way, and
+    // Share saves the marked-up picture. Nothing is stored with the walk: Done clears it.
+    const mkBtn = document.getElementById("markBtn");
+    if (mkBtn) mkBtn.onclick = () => {
+      const vr = pano.viewer; if (vr && vr.isOrientationActive && vr.isOrientationActive()) vr.stopOrientation();
+      const viewerEl = $app.querySelector(".viewer"), view = { yaw: pano.yaw, pitch: pano.pitch, hfov: pano.hfov, src: pano.src || shot.url };
+      const COLORS = [["#ff3b30", "Red"], ["#ffcc00", "Yellow"], ["#ffffff", "White"]];
+      const ov = document.createElement("div"); ov.className = "markup";
+      ov.innerHTML = `<canvas aria-label="Drawing layer"></canvas><div class="mk-hint">Draw on the photo</div>
+        <div class="mk-bar" role="toolbar" aria-label="Mark up">
+          ${COLORS.map(([c, n], k) => `<button class="mk-color" data-c="${c}" aria-label="${n} pen" aria-pressed="${k === 0}" style="--c:${c}"></button>`).join("")}
+          <span class="mk-sep"></span>
+          <button class="glass-btn" id="mkUndo" aria-label="Undo" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
+          <button class="glass-btn" id="mkClear" disabled>Clear</button>
+          <button class="glass-btn" id="mkShare" aria-label="Share the marked-up picture">${I.share}</button>
+          <button class="glass-btn mk-done" id="mkDone">Done</button>
+        </div>`;
+      viewerEl.appendChild(ov); viewerEl.classList.add("marking");
+      const cv = ov.querySelector("canvas"), g = cv.getContext("2d"), strokes = []; let color = COLORS[0][0], cur = null;
+      const size = () => { const r = cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); paint(); };
+      const lineW = () => { const r = cv.getBoundingClientRect(); return Math.max(4, Math.min(r.width, r.height) / 95) / r.width; }; // as a share of the width
+      function drawAll(ctx2, W, H) {
+        ctx2.lineCap = "round"; ctx2.lineJoin = "round";
+        for (const st of strokes) {
+          const pts = st.pts.map(([x, y]) => [x * W, y * H]), lw = st.w * W;
+          ctx2.save(); ctx2.shadowColor = "rgba(0,0,0,.55)"; ctx2.shadowBlur = lw * 0.9; ctx2.strokeStyle = ctx2.fillStyle = st.c; ctx2.lineWidth = lw;
+          if (pts.length === 1) { ctx2.beginPath(); ctx2.arc(pts[0][0], pts[0][1], lw / 2, 0, Math.PI * 2); ctx2.fill(); ctx2.restore(); continue; }
+          ctx2.beginPath(); ctx2.moveTo(pts[0][0], pts[0][1]);
+          for (let k = 1; k < pts.length - 1; k++) ctx2.quadraticCurveTo(pts[k][0], pts[k][1], (pts[k][0] + pts[k + 1][0]) / 2, (pts[k][1] + pts[k + 1][1]) / 2);
+          ctx2.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]); ctx2.stroke(); ctx2.restore();
+        }
+      }
+      function paint() { g.clearRect(0, 0, cv.width, cv.height); drawAll(g, cv.width, cv.height); ov.querySelector("#mkUndo").disabled = ov.querySelector("#mkClear").disabled = !strokes.length; }
+      const at = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+      cv.addEventListener("pointerdown", (e) => {
+        e.preventDefault(); cv.setPointerCapture(e.pointerId); ov.querySelector(".mk-hint")?.remove();
+        cur = { c: color, w: lineW(), pts: [at(e)] }; strokes.push(cur); paint();
+      });
+      cv.addEventListener("pointermove", (e) => {
+        if (!cur) return; for (const ce of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e])) cur.pts.push(at(ce)); paint();
+      });
+      const up = () => { cur = null; }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+      ov.querySelectorAll(".mk-color").forEach((b) => b.onclick = () => { color = b.dataset.c; ov.querySelectorAll(".mk-color").forEach((x) => x.setAttribute("aria-pressed", x === b)); });
+      const undo = () => { strokes.pop(); paint(); };
+      ov.querySelector("#mkUndo").onclick = undo;
+      ov.querySelector("#mkClear").onclick = () => { strokes.length = 0; paint(); };
+      const close = () => { window.removeEventListener("keydown", keys); window.removeEventListener("resize", size); ov.remove(); viewerEl.classList.remove("marking"); };
+      ov.querySelector("#mkDone").onclick = close;
+      const keys = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); close(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+      };
+      window.addEventListener("keydown", keys); window.addEventListener("resize", size);
+      ov.querySelector("#mkShare").onclick = async () => {
+        const b = ov.querySelector("#mkShare"); b.disabled = true; toast("Making the picture…");
+        try {
+          const r = cv.getBoundingClientRect(), W = r.width >= r.height ? 1600 : 1200, H = Math.min(2600, Math.round(W * r.height / r.width));
+          const blob = await viewImage(view.src, view.yaw, view.pitch, view.hfov, viewInfo(), { W, H, draw: (c2, w2, h2) => drawAll(c2, w2, h2) });
+          await share(blob, viewName("_markup"));
+        } catch (e) { toast("Couldn't make the picture: " + (e.message || e), 5000); }
+        b.disabled = false;
+      };
+      size(); setTimeout(() => { const h = ov.querySelector(".mk-hint"); if (h) h.classList.add("fade"); }, 2200);
     };
     // A photo between capture points landed in the wrong spot (its place is an estimate): move it to where it really was, or hide it.
     const fixBtn = document.getElementById("fixBtn");
@@ -1759,7 +1829,7 @@
     document.getElementById("next").onclick = () => step(1);
     // computer: ← → step through the photos (drag with the mouse to look around), Esc closes the viewer
     const onKey = (e) => {
-      if (document.querySelector(".scrim") || /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) return;
+      if (document.querySelector(".scrim") || document.querySelector(".markup") || /INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || "")) return;
       if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); } if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
       if (e.key === "Escape") { const ov = $app.querySelector(".g-overlay"); if (ov) return ov.remove(); go(`${ctx.base}?w=${walk.id}`); }
     };
