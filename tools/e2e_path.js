@@ -86,7 +86,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   if (await p.$(".scrim .btn[data-close]")) { await p.waitForTimeout(450); await tap(".scrim .btn[data-close]"); await p.waitForTimeout(400); }
   await p.screenshot({ path: `${OUT}/path-01-drawing.png` });
   ok((await p.textContent("#hint")).includes("photos along your path") && !!(await p.$("#viewWalk")), "drawing: path shown, “▶ View this walk”");
-  s = await toScreen(400, 700); await p.touchscreen.tap(s[0], s[1]); await p.waitForSelector(".v-title", { timeout: 10000 });
+  await tap("#zFit"); await p.waitForTimeout(600); s = await toScreen(400, 700); await p.touchscreen.tap(s[0], s[1]); await p.waitForSelector(".v-title", { timeout: 10000 });
   ok(p.url().includes("/t~"), "tap anywhere on the path → the 360 from that spot");
   ok(!!(await p.$("#alignBtn")), "Align is available for path walks (face the way you walked → Whole walk)");
   await tap("#next"); await p.waitForTimeout(600); ok(p.url().includes("/t~"), "› steps along the path");

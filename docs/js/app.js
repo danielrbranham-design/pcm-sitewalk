@@ -516,7 +516,7 @@
     });
     stage.insertBefore(pv.el, stage.firstChild);
     let measure = null; // measuring the scale: [] → [A] → [A, B]
-    function startMeasure() { measure = []; pv.setPins([]); toast("Tap the first point (zoom in on a grid line or a dimension)", 4500); }
+    function startMeasure() { measure = []; pv.setPins([]); pv.fit(); toast("Tap the first point (zoom in on a grid line or a dimension)", 4500); }
     async function measureTap(x, y) {
       measure.push([x, y]);
       pv.setPins(measure.map(([px, py], i) => ({ id: "m" + i, x: px, y: py, label: i ? "B" : "A", style: "next" })));
