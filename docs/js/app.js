@@ -488,12 +488,18 @@
         const p = lv && sheet.points.find((x) => x.id === lv.pointId);
         if (p) v.centerOn(p.x, p.y, Math.max(v.fitScale() * 2.2, 0.22));
         else {
-          // Open filled, not letterboxed: a wide sheet on a phone held upright would fill only the top half. Fit the walked
-          // area (or the whole sheet) to the screen's HEIGHT and let the sides run off — swipe for them; ⛶ shows it all.
-          const [x0, y0, x1, y1] = sheet.points.length > 1 ? bounds(sheet.points, sheet.pxPerMeter ? sheet.pxPerMeter * 3 : Math.max(sheet.w, sheet.h) * 0.04) : [0, 0, sheet.w, sheet.h];
+          // Open balanced on an upright phone: the walk (or sheet) zoomed in ~1.6–1.8× past fitting its width, so labels
+          // read and the paper fills most of the screen, centred with an even margin. Sides trim a little — ⛶ shows it all.
+          const walked = sheet.points.length > 1;
+          const [x0, y0, x1, y1] = walked ? bounds(sheet.points, sheet.pxPerMeter ? sheet.pxPerMeter * 3 : Math.max(sheet.w, sheet.h) * 0.04) : [0, 0, sheet.w, sheet.h];
           const byW = (v.vw - 24) / (x1 - x0), byH = (v.vhv - 24) / (y1 - y0);
-          if (byH > byW * 1.15) { v.centerOn((x0 + x1) / 2, (y0 + y1) / 2, Math.min(byH, byW * (sheet.points.length > 1 ? 3 : 2.4), sheet.points.length > 1 ? 0.5 : 1)); if (v.ty > 10) v._to(v.s, v.tx, 10); }
-          else if (sheet.points.length > 1) v.fitBounds(x0, y0, x1, y1, false, 0.5);
+          if (byH > byW * 1.15) {
+            const sc = Math.min(byH, byW * (walked ? 1.6 : 1.8), walked ? 0.5 : 1);
+            v.centerOn((x0 + x1) / 2, (y0 + y1) / 2, sc);
+            const hh = sheet.h * sc; let ty = v.ty;
+            if (hh <= v.vhv) ty = (v.vhv - hh) / 2; else ty = Math.min(0, Math.max(v.vhv - hh, ty)); // paper centred in the space, never a gap on one side
+            v._to(sc, v.tx, ty);
+          } else if (walked) v.fitBounds(x0, y0, x1, y1, false, 0.5);
           else v.fit();
         }
       },

@@ -11,5 +11,5 @@
   // "" = the real app. "test" = the test copy (tools/publish_test.sh sets it): its own storage on the phone + a TEST label.
   instance: "",
   // Bump when you change app files so installed phones pick up the new version.
-  version: "2.19.1"
+  version: "2.19.2"
 };
