@@ -32,7 +32,7 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#shareView")]);
   const fp = OUT + "/desk-shareview.jpg"; await dl.saveAs(fp);
   const fsz = require("fs").statSync(fp).size;
-  ok(dl.suggestedFilename() === "26-114_M-101_L1-05_2026-11-17.jpg" && fsz > 50000, `Share this view → a picture named ${dl.suggestedFilename()} (${Math.round(fsz / 1024)} KB)`);
+  ok(/^26-114_M-101_2026-11-17_\d{4}\.jpg$/.test(dl.suggestedFilename()) && fsz > 50000, `Share this view → a picture named ${dl.suggestedFilename()} (${Math.round(fsz / 1024)} KB)`);
   await p.goto(base + "#/p/cedar/s/m101/compare"); await p.waitForTimeout(2500); await p.screenshot({ path: OUT + "/desk-compare.png" });
   ok((await p.$$("#paneA .pano, #paneB .pano")).length === 2, "compare: two 360s side by side");
   // phone: leave the app and come back on a 360 (iPhone reports odd sizes meanwhile; the picture may be thrown away)

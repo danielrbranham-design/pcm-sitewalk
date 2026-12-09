@@ -1694,11 +1694,12 @@
         const ph = document.getElementById("panoHost"), pw = ph.clientWidth || 1, phh = ph.clientHeight || 1;
         const longFov = pw >= phh ? pano.hfov : 2 * Math.atan(Math.tan(pano.hfov * Math.PI / 360) * phh / pw) * 180 / Math.PI;
         const blob = await viewImage(pano.src || shot.url, pano.yaw, pano.pitch, Math.max(55, Math.min(95, longFov)), {
-          title: `${point.label} · ${sheet.number}${sheet.name ? " " + sheet.name : ""}`,
+          title: `${sheet.number}${sheet.name ? " · " + sheet.name : ""}`,
           sub: `${ctx.project.name}${ctx.project.job ? " · Job " + ctx.project.job : ""}`,
           when: `${fmtDate(walk.date)} · ${fmtTime(shot.takenAt, false)} · Facing ${card(heading())}` });
         const safe = (t) => String(t || "").replace(/[^A-Za-z0-9-]+/g, "_").replace(/^_|_$/g, "");
-        await share(blob, `${safe(ctx.project.job || ctx.project.short || "job")}_${safe(sheet.number)}_${safe(point.label)}_${walk.date}.jpg`);
+        const tk = new Date(shot.takenAt || Date.now()), hm = String(tk.getHours()).padStart(2, "0") + String(tk.getMinutes()).padStart(2, "0");
+        await share(blob, `${safe(ctx.project.job || ctx.project.short || "job")}_${safe(sheet.number)}_${walk.date}_${hm}.jpg`); // no capture point label: it means nothing to whoever gets the picture
       } catch (e) { toast("Couldn't make the picture: " + (e.message || e), 5000); }
       svBtn.disabled = false;
     };

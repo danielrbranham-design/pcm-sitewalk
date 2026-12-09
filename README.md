@@ -105,7 +105,7 @@ How the path is built:
 - It's experimental. Accuracy depends on drift (likely a few meters on long walks). A native app could use Apple's ARKit for centimeter tracking.
 
 ### In the 360 viewer: Share this view
-- **Share this view** (share button) makes a normal photo of exactly what's on screen, redrawn from the 360 (no buttons in it), 1600×1000 with a white PCM strip: the PC mark, capture point · drawing, project · job, date · time · facing. Named `job_drawing_point_date.jpg`; on a phone it opens the share sheet (text, email, Files).
+- **Share this view** (share button) makes a normal photo of exactly what's on screen, redrawn from the 360 (no buttons in it), 1600×1000 with a white PCM strip: the PC mark, drawing, project · job, date · time · facing. Named `job_drawing_date_time.jpg` (no capture point label: it means nothing to whoever gets it); on a phone it opens the share sheet (text, email, Files).
 
 ### Natural view, Brighten, and big drawings on iPhone
 - **Field of view** is set by the screen's long side (about 90°; zoom out stops at about 110°). Pannellum takes the width across, and 100° across a phone held upright was ~137° top to bottom: a harsh fisheye.
