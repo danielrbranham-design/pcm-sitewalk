@@ -180,11 +180,11 @@ body.fullscreen #app { height: 100%; }
 .v-top {
   position: absolute; left: 0; right: 0; top: 0; z-index: 10;
   padding: calc(var(--sat) + 8px) max(10px, env(safe-area-inset-right)) 26px max(10px, env(safe-area-inset-left));
-  background: linear-gradient(rgba(5,10,16,.78), rgba(5,10,16,.35) 70%, transparent); pointer-events: none;
+  background: linear-gradient(rgba(5,10,16,.42), rgba(5,10,16,.12) 60%, transparent); pointer-events: none; /* light: buttons carry their own backing */
 }
 .v-top > * { pointer-events: auto; }
 .v-row { display: flex; align-items: center; gap: 8px; }
-.v-title { flex: 1; min-width: 0; line-height: 1.2; }
+.v-title { flex: 1; min-width: 0; line-height: 1.2; text-shadow: 0 1px 3px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.5); } /* readable on a bright ceiling without a dark band */
 .v-title .t1 { font-weight: 800; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v-title .t2 { font-size: 13px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .glass-btn {
@@ -202,7 +202,7 @@ body.fullscreen #app { height: 100%; }
 .v-bottom {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: flex-end; gap: 10px;
   padding: 30px max(12px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 12px) max(12px, env(safe-area-inset-left));
-  background: linear-gradient(transparent, rgba(5,10,16,.7)); pointer-events: none;
+  background: none; pointer-events: none; /* no band: the mini-map, compass and arrows each have their own backing */
 }
 .v-bottom > * { pointer-events: auto; }
 .minimap {
