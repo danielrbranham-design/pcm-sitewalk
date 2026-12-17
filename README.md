@@ -120,7 +120,7 @@ How the path is built:
 
 ### Full-size originals and backing up (the OneDrive workflow)
 
-**Viewing copies only, by default.** Every photo is stored as a **viewing copy** (4096 px for 360s, 2560 px for phone photos, plus a small preview). That keeps phones and OneDrive small: about 100–150 MB per X4 walk instead of 1–1.5 GB.
+**Viewing copies only, by default.** Every photo is stored as a **viewing copy** (4096 px for 360s — video walk capture points keep up to 5760 px when the exported video is that big, the most an iPhone can handle in one picture — 2560 px for phone photos, plus a small preview). That keeps phones and OneDrive small: about 100–150 MB per X4 walk instead of 1–1.5 GB.
 
 **Originals are opt-in:** **Settings → Keep full-size originals** (off by default) also keeps the untouched camera file, byte for byte, and puts it in the walk file. Either way the originals stay on the camera's memory card. If the phone runs out of space, the photo is still placed and the app says the original wasn't kept.
 

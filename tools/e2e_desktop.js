@@ -33,6 +33,10 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   const fp = OUT + "/desk-shareview.jpg"; await dl.saveAs(fp);
   const fsz = require("fs").statSync(fp).size;
   ok(/^26-114_M-101_2026-11-17_\d{4}\.jpg$/.test(dl.suggestedFilename()) && fsz > 50000, `Share this view → a picture named ${dl.suggestedFilename()} (${Math.round(fsz / 1024)} KB)`);
+  for (const id of ["#brightBtn", "#markBtn"]) ok(await p.$eval(id, (e) => { const r = e.getBoundingClientRect(); return !!document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).closest("#" + e.id); }), `${id === "#brightBtn" ? "☀ Brighten" : "Mark up"} button is clickable (nothing on top of it)`);
+  await p.click("#brightBtn", { trial: true }); await p.click("#brightBtn"); await p.waitForTimeout(2500);
+  ok((await p.$eval("#brightBtn", (e) => e.getAttribute("aria-pressed"))) === "true", "☀ Brighten turns on with a click on a computer");
+  await p.click("#brightBtn"); await p.waitForTimeout(1500);
   // mark up: draw on the held view, undo, share the marked-up picture, Esc leaves markup (not the viewer)
   const ym = await p.evaluate(() => window.__viewer.yaw()); await p.click("#markBtn"); await p.waitForSelector(".markup canvas");
   ok(await p.evaluate(() => getComputedStyle(document.querySelector(".v-top")).display === "none"), "Mark up: bars hide so a screen share shows just the photo");

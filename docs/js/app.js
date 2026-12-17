@@ -1223,7 +1223,7 @@
           if (stop) throw new Error("cancelled");
           const f = frames[k], dot = f.kind === "360", route = f.seg != null;
           if (!route || f.seg !== segNo) { await flushSeg(); segNo = route ? f.seg : -1; }
-          const g = await VideoWalk.grab(src, VideoWalk.videoTime(f.t, rec, scale, offset), dot ? 4096 : 2560, dot ? 1024 : 512, true);
+          const g = await VideoWalk.grab(src, VideoWalk.videoTime(f.t, rec, scale, offset), dot ? 5760 : 2560, dot ? 1024 : 512, true);
           // no step data for this stretch: a frame that looks the same as the last one means you were standing still
           if (route && !(segs[f.seg] && segs[f.seg].useSteps) && VideoWalk.change(lastSig, g.sig) < 4) { still++; continue; }
           lastSig = g.sig;
