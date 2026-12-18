@@ -19,8 +19,8 @@ items.set("J1", { id: "J1", name: "250134 - Riverside Medical Office", folder: t
 items.set("J2", { id: "J2", name: "240099 - Hospital Reno", folder: true, children: [], etag: '"j2"' });
 const childNamed = (pid, name) => items.get(pid).children.map((i) => items.get(i)).find((c) => c.name.toLowerCase() === name.toLowerCase());
 const resolve = (pid, p) => p.split("/").reduce((cur, nm) => (cur ? childNamed(cur.id, nm) : null), items.get(pid));
-const meta = (it) => ({ id: it.id, name: it.name, eTag: it.etag, size: it.content ? it.content.length : 0, webUrl: "https://od.test/" + it.id,
-  ...(it.folder ? { folder: {} } : { file: {}, "@microsoft.graph.downloadUrl": "https://dl.test/" + it.id }),
+const meta = (it) => ({ id: it.id, name: it.name, eTag: it.etag, size: it.content ? it.content.length : 0, webUrl: "https://pcm.sharepoint.com/od/" + it.id,
+  ...(it.folder ? { folder: {} } : { file: {}, "@microsoft.graph.downloadUrl": "https://pcm-my.sharepoint.com/dl/" + it.id }),
   createdBy: { user: { displayName: it.by } }, createdDateTime: it.at, parentReference: { driveId: "D3" } });
 const json = (route, status, body) => route.fulfill({ status, headers: { ...CORS, "content-type": "application/json" }, body: JSON.stringify(body) });
 const sessions = new Map();
@@ -51,13 +51,13 @@ async function graph(route) {
     if (ex) { ex.content = buf; ex.etag = `"e${etagN++}"`; ex.by = who; return json(route, 200, meta(ex)); }
     return json(route, 201, meta(mk(id, name, false, buf, who)));
   }
-  if ((k = /^:\/(.+):\/createUploadSession$/.exec(rest))) { const sid = "S" + nextId++; sessions.set(sid, { parent: id, name: k[1], chunks: [], who }); return json(route, 200, { uploadUrl: "https://upload.test/" + sid }); }
+  if ((k = /^:\/(.+):\/createUploadSession$/.exec(rest))) { const sid = "S" + nextId++; sessions.set(sid, { parent: id, name: k[1], chunks: [], who }); return json(route, 200, { uploadUrl: "https://pcm-my.sharepoint.com/upload/" + sid }); }
   if ((k = /^:\/(.+)$/.exec(rest)) && m === "GET") { const it = resolve(id, k[1]); return it ? json(route, 200, meta(it)) : json(route, 404, { error: { message: "itemNotFound" } }); }
   return json(route, 404, { error: { message: "unexpected " + m + " " + p } });
 }
 async function upload(route) {
   const req = route.request(); if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-  const s = sessions.get(new URL(req.url()).pathname.slice(1));
+  const s = sessions.get(new URL(req.url()).pathname.split("/").pop());
   const [, a, b, total] = /bytes (\d+)-(\d+)\/(\d+)/.exec(req.headers()["content-range"]).map(Number);
   s.chunks.push({ a, buf: req.postDataBuffer() });
   if (b + 1 < total) return json(route, 202, { nextExpectedRanges: [`${b + 1}-`] });
@@ -66,7 +66,7 @@ async function upload(route) {
 }
 async function dl(route) {
   const req = route.request(); if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-  const it = items.get(new URL(req.url()).pathname.slice(1)); const r = req.headers()["range"];
+  const it = items.get(new URL(req.url()).pathname.split("/").pop()); const r = req.headers()["range"];
   if (r) { const [, a, b] = /bytes=(\d+)-(\d+)/.exec(r).map(Number); const part = it.content.subarray(a, b + 1); rangeBytes += part.length;
     return route.fulfill({ status: 206, headers: { ...CORS, "content-range": `bytes ${a}-${b}/${it.content.length}`, "content-type": "application/octet-stream" }, body: part }); }
   if (/_walk\.zip$/.test(it.name)) fullDownloads++;
@@ -79,7 +79,7 @@ async function person(browser, token, opts) {
   const ctx = await browser.newContext(opts.mobile ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 860 } });
   await ctx.addInitScript(([t, name, noMs]) => { window.__msTest = { token: t, user: name.split(" ")[0].toLowerCase() + "@pcm.example", name };
     if (!noMs) localStorage.setItem("sw-ms", JSON.stringify({ clientId: "11111111-2222-3333-4444-555555555555", tenantId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" })); else delete window.__msTest; }, [token, USERS[token], !!opts.noMs]);
-  await ctx.route("https://graph.microsoft.com/**", graph); await ctx.route("https://upload.test/**", upload); await ctx.route("https://dl.test/**", dl);
+  await ctx.route("https://graph.microsoft.com/**", graph); await ctx.route("https://pcm-my.sharepoint.com/upload/**", upload); await ctx.route("https://pcm-my.sharepoint.com/dl/**", dl);
   const p = await ctx.newPage(); p.errs = [];
   p.on("pageerror", (e) => p.errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/404|412/.test(m.text())) p.errs.push(m.text()); });
   p.on("dialog", (d) => d.accept());

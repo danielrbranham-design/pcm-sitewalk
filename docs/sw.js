@@ -22,7 +22,8 @@ self.addEventListener("install", (e) => {
     for (const s of data.sheets) extra.push(s.plan, s.planMd, s.thumb);
     for (const w of data.walks) for (const sh of w.shots) extra.push(sh.preview);
     // PDF reader is only needed for "Try with your own"; cache it too so it works offline
-    extra.push("vendor/pdfjs/pdf.min.js", "vendor/pdfjs/pdf.worker.min.js", "vendor/msal/msal-browser.min.js");
+    extra.push("vendor/pdfjs/pdf.min.js", "vendor/pdfjs/pdf.worker.min.js", "vendor/pdfjs/wasm/jbig2.wasm", "vendor/pdfjs/wasm/jbig2_nowasm_fallback.js",
+      "vendor/pdfjs/wasm/openjpeg.wasm", "vendor/pdfjs/wasm/openjpeg_nowasm_fallback.js", "vendor/msal/msal-browser.min.js");
     for (let i = 0; i < extra.length; i += 12) await c.addAll(extra.slice(i, i + 12).map((u) => new Request(u, { cache: "reload" })));
     self.skipWaiting();
   })());

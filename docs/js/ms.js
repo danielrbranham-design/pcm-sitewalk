@@ -25,10 +25,15 @@
       return [site, ...tail].filter(Boolean).join(" › ");
     } catch (e) { return ""; }
   }
+  /** Only https Microsoft addresses become links (a folder address comes from OneDrive; never trust it blindly). */
+  function safeUrl(u) {
+    try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)(sharepoint\.com|onedrive\.live\.com|onedrive\.com|1drv\.ms|office\.com|microsoft\.com)$/i.test(x.hostname) ? x.href : ""; } catch (e) { return ""; }
+  }
   const safeName = (s) => String(s || "Project").replace(/[\\/:*?"<>|#%]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 100) || "Project";
 
   const MS = {
     /** The claude.ai preview can't reach Microsoft; the hosted app (https or localhost) can. */
+    safeUrl,
     available() { return !EMBEDDED && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1"); },
     cfg() {
       let o = {};
@@ -44,13 +49,18 @@
       if (!appP) appP = (async () => {
         if (!window.msal) await loadScript("vendor/msal/msal-browser.min.js");
         const c = this.cfg();
+        // MSAL.js 5: tokens in localStorage are encrypted by MSAL with a key held in a session cookie.
         const a = new msal.PublicClientApplication({
-          auth: { clientId: c.clientId, authority: `https://login.microsoftonline.com/${c.tenantId}`, redirectUri: this.redirectUri(), navigateToLoginRequestUrl: false },
-          cache: { cacheLocation: "localStorage", storeAuthStateInCookie: true }
+          auth: { clientId: c.clientId, authority: `https://login.microsoftonline.com/${c.tenantId}`, redirectUri: this.redirectUri() },
+          cache: { cacheLocation: "localStorage" }
         });
-        const r = await a.handleRedirectPromise().catch((e) => { this.lastError = e.message || String(e); return null; });
+        await a.initialize();
+        const r = await a.handleRedirectPromise({ navigateToLoginRequestUrl: false }).catch((e) => { this.lastError = e.message || String(e); return null; });
         if (r && r.account) a.setActiveAccount(r.account);
         else if (!a.getActiveAccount() && a.getAllAccounts().length) a.setActiveAccount(a.getAllAccounts()[0]);
+        // MSAL 5 forgets the sign-in when the browser session ends (the phone closes the app). Remember WHICH account, so signing
+        // back in is a quick bounce through Microsoft with no typing while Microsoft's own "stay signed in" lasts.
+        try { const acct = a.getActiveAccount(); if (acct) { localStorage.setItem("sw-ms-on", "1"); localStorage.setItem("sw-ms-user", acct.username || ""); } else localStorage.removeItem("sw-ms-on"); } catch (e) {}
         return a;
       })();
       return appP;
@@ -61,7 +71,7 @@
       const comingBack = /[#&?](code|error)=/.test(location.hash + location.search);
       if (!comingBack && !window.__msTest) {
         // load lazily later unless an account is cached
-        try { if (!Object.keys(localStorage).some((k) => k.includes("login.windows.net") || k.includes("msal."))) return null; } catch (e) { return null; }
+        try { if (!localStorage.getItem("sw-ms-on") && !localStorage.getItem("sw-ms-user") && !Object.keys(localStorage).some((k) => k.includes("login.windows.net") || k.includes("msal."))) return null; } catch (e) { return null; }
       }
       await this.app();
       let resume = null;
@@ -73,7 +83,7 @@
     signedInHint() {
       if (window.__msTest) return true;
       if (!this.available() || !this.configured()) return false;
-      try { return Object.keys(localStorage).some((k) => k.includes("login.windows.net") || k.includes("login.microsoftonline.com")); } catch (e) { return false; }
+      try { return !!localStorage.getItem("sw-ms-on") || Object.keys(localStorage).some((k) => k.includes("login.windows.net") || k.includes("login.microsoftonline.com")); } catch (e) { return false; }
     },
     async user() {
       if (window.__msTest) return { username: window.__msTest.user || "test.user@pcm.example", name: window.__msTest.name || "" };
@@ -85,9 +95,12 @@
     async signIn(resume) {
       try { sessionStorage.setItem("sw-ms-resume", JSON.stringify({ ...(resume || {}), hash: location.hash })); } catch (e) {}
       const a = await this.app();
-      await a.loginRedirect({ scopes: SCOPES, prompt: "select_account" });
+      const hint = this.remembered();
+      await a.loginRedirect(hint ? { scopes: SCOPES, loginHint: hint } : { scopes: SCOPES, prompt: "select_account" });
     },
-    async signOut() { const a = await this.app(); const acct = a && a.getActiveAccount(); if (acct) await a.logoutRedirect({ account: acct, postLogoutRedirectUri: this.redirectUri() }); },
+    /** The work account this device signed in with before (kept until Sign out), or "". */
+    remembered() { try { return localStorage.getItem("sw-ms-user") || ""; } catch (e) { return ""; } },
+    async signOut() { try { localStorage.removeItem("sw-ms-on"); localStorage.removeItem("sw-ms-user"); } catch (e) {} const a = await this.app(); const acct = a && a.getActiveAccount(); if (acct) await a.logoutRedirect({ account: acct, postLogoutRedirectUri: this.redirectUri() }); },
     /** quiet = true: never send the person to a Microsoft sign-in page (background uploads) — fail with code "signin" instead. */
     async token(resume) {
       if (window.__msTest) return window.__msTest.token;

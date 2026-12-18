@@ -80,9 +80,6 @@
     c.width = c.height = 0; pc.width = pc.height = 0;
     return { blob, previewBlob, w: W, h: H, takenAt: ex.takenAt != null ? ex.takenAt : (file.lastModified || Date.now()) };
   }
-  function loadScript(src) {
-    return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("Couldn't load the PDF reader")); document.head.appendChild(s); });
-  }
   async function planVariants(src, w0, h0) {
     const k = Math.min(1, 4096 / w0, Math.sqrt(12e6 / (w0 * h0)));
     const W = Math.round(w0 * k), H = Math.round(h0 * k);
@@ -106,9 +103,16 @@
       const src = await decodeTo(file, Math.round(width * k), Math.round(height * k));
       return [{ ...(await planVariants(src, src.width, src.height)), page: 1 }];
     }
-    if (!window.pdfjsLib) await loadScript("vendor/pdfjs/pdf.min.js");
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "vendor/pdfjs/pdf.worker.min.js";
-    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    // PDF.js 6 (module build). It has no eval/new Function at all, which closes CVE-2024-4367 (malicious-PDF code execution).
+    const base = new URL("vendor/pdfjs/", document.baseURI).href;
+    if (!window.pdfjsLib) window.pdfjsLib = await import(base + "pdf.min.js").catch(() => { throw new Error("Couldn't load the PDF reader"); });
+    pdfjsLib.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.js";
+    const pdf = await pdfjsLib.getDocument({
+      data: await file.arrayBuffer(),
+      wasmUrl: base + "wasm/",     // scanned-drawing image decoders (JBIG2, JPEG 2000)
+      enableXfa: false,            // never run PDF forms/scripts
+      isEvalSupported: false       // belt and braces: ignored by PDF.js 6, which never evals
+    }).promise;
     const pages = [];
     const n = Math.min(pdf.numPages, 40);
     for (let i = 1; i <= n; i++) {

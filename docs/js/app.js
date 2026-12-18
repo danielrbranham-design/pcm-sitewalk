@@ -1393,7 +1393,7 @@
     return `<div class="section-title">Job folder</div><div class="card jf-card ok"><div class="jf-row">${I.folder}<div class="grow"><b>${esc(jf.name)}</b><small>${esc(jf.path || "")}</small></div><span class="jf-badge ${p.oneDrive.checked ? "good" : "warn"}">${p.oneDrive.checked ? "✓ Matches job" : "⚠ Confirmed by hand"}</span></div>
       <p class="card-meta">Walks save to <b>${esc(jf.name)} › SiteWalk 360</b>.</p>
       ${p.shared ? `<p class="card-meta jf-shared">${p.shared.dirty ? `<span style="color:var(--warn,#b26b00)">⚠ Your latest changes aren't shared yet — they'll go up when you have signal.</span> <button class="linkish" id="jfRetryShare">Retry now</button>` : `☁ Team setup — drawings and capture points are shared through this folder.`}<br>Set up by ${esc(p.shared.createdBy || "—")}${p.shared.createdAt ? ` on ${fmtDate(localDate(p.shared.createdAt), true)}` : ""}${p.shared.updatedBy ? ` · last change by ${esc(p.shared.updatedBy)}${p.shared.updatedAt ? ` (${fmtDate(localDate(p.shared.updatedAt), true)})` : ""}` : ""}</p>` : ""}
-      <div class="btn-row">${jf.webUrl ? `<a class="btn sm" href="${esc(jf.webUrl)}" target="_blank" rel="noopener">Open in OneDrive</a>` : ""}<button class="btn sm" id="jfPick">Change job folder</button></div></div>`;
+      <div class="btn-row">${MS.safeUrl(jf.webUrl) ? `<a class="btn sm" href="${esc(MS.safeUrl(jf.webUrl))}" target="_blank" rel="noopener">Open in OneDrive</a>` : ""}<button class="btn sm" id="jfPick">Change job folder</button></div></div>`;
   }
   /** Check the job folder for teammates' changes in the background; re-render if we're still on the same screen. */
   function pullThenRefresh(p, hash) {
@@ -2131,7 +2131,7 @@
       if (!w.sample) await Store.markExported(w.id, inc());
       // originals are now in the saved file (and X4 ones on the camera card): free the phone automatically
       const freed = !w.sample && inc() ? await Store.dropOriginals(w.id, "360") : 0;
-      const where = how === "uploaded" ? `Saved <b>${esc(name)}</b> (${MB(size)}) to <b>${esc(extra.dest)}</b>.${extra.webUrl ? ` <a href="${esc(extra.webUrl)}" target="_blank" rel="noopener">Open in OneDrive</a>` : ""}`
+      const where = how === "uploaded" ? `Saved <b>${esc(name)}</b> (${MB(size)}) to <b>${esc(extra.dest)}</b>.${MS.safeUrl(extra.webUrl) ? ` <a href="${esc(MS.safeUrl(extra.webUrl))}" target="_blank" rel="noopener">Open in OneDrive</a>` : ""}`
         : how === "downloaded" ? `Downloaded <b>${esc(name)}</b> — move it into the job's OneDrive or Teams folder.`
         : `Saved <b>${esc(name)}</b> (${MB(size)}). Make sure you picked the job's OneDrive folder.`;
       s.querySelector(".sheet").innerHTML = `<div class="grab"></div><h2>${I.check} Saved</h2>
@@ -2257,6 +2257,10 @@
             done++;
           } finally { MS.quiet = false; }
         }
+      }
+      if (!done && MS.available() && MS.configured() && MS.remembered() && !(await MS.user().catch(() => null))) {
+        await updateLight();
+        if (light.pending.length) light.err = "Microsoft signed you out when the app closed. Tap “Sign in to Microsoft” below — usually no typing needed.";
       }
       if (done) {
         light.busy = false; light.err = ""; await updateLight();

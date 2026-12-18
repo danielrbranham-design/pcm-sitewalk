@@ -21,14 +21,14 @@ async function graph(route) {
   let mm;
   if ((mm = /^\/drives\/(\w+)\/items\/(\w+)\/children$/.exec(p))) {
     const parent = items.get(mm[2]);
-    if (m === "GET") return json(route, 200, { value: parent.children.map((id) => ({ id, name: items.get(id).name, folder: {}, webUrl: "https://od.test/" + id })) });
+    if (m === "GET") return json(route, 200, { value: parent.children.map((id) => ({ id, name: items.get(id).name, folder: {}, webUrl: "https://pcm.sharepoint.com/od/" + id })) });
     const body = JSON.parse(req.postData()); const id = "N" + nextId++;
     items.set(id, { id, name: body.name, children: [] }); parent.children.push(id);
-    return json(route, 201, { id, name: body.name, folder: {}, webUrl: "https://od.test/" + id });
+    return json(route, 201, { id, name: body.name, folder: {}, webUrl: "https://pcm.sharepoint.com/od/" + id });
   }
   if ((mm = /^\/drives\/(\w+)\/items\/(\w+):\/(.+):\/createUploadSession$/.exec(p))) {
     const sid = "S" + nextId++; uploads.set(sid, { drive: mm[1], parent: mm[2], name: mm[3], chunks: [] });
-    return json(route, 200, { uploadUrl: "https://upload.test/" + sid });
+    return json(route, 200, { uploadUrl: "https://pcm-my.sharepoint.com/upload/" + sid });
   }
   if (p === "/search/query") {
     const q = JSON.parse(req.postData()).requests[0].query.queryString; searches.push(q);
@@ -44,7 +44,7 @@ async function graph(route) {
 }
 async function upload(route) {
   const req = route.request(); if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-  const sid = new URL(req.url()).pathname.slice(1), u = uploads.get(sid);
+  const sid = new URL(req.url()).pathname.split("/").pop(), u = uploads.get(sid);
   puts++;
   if (failOnce && puts === 2) { failOnce = false; return route.fulfill({ status: 503, headers: CORS, body: "busy" }); }
   const [, a, b, total] = /bytes (\d+)-(\d+)\/(\d+)/.exec(req.headers()["content-range"]).map(Number);
@@ -53,14 +53,14 @@ async function upload(route) {
   if (b + 1 < total) return json(route, 202, { nextExpectedRanges: [`${b + 1}-`] });
   const bytes = Buffer.concat(u.chunks.sort((x, y) => x.a - y.a).map((c) => c.buf));
   files.push({ drive: u.drive, parent: u.parent, name: u.name, bytes, chunks: u.chunks.length });
-  return json(route, 201, { id: "FILE" + nextId++, name: u.name, webUrl: "https://od.test/file/" + u.name });
+  return json(route, 201, { id: "FILE" + nextId++, name: u.name, webUrl: "https://pcm.sharepoint.com/od/file/" + u.name });
 }
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addInitScript(() => { window.__msTest = { token: "TEST-TOKEN", user: "afield@pcm.example" }; try { if (!localStorage.getItem("test-auto")) localStorage.setItem("sw-auto-upload", "0"); if (!localStorage.getItem("test-no-ms")) localStorage.setItem("sw-ms", JSON.stringify({ clientId: "11111111-2222-3333-4444-555555555555", tenantId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" })); } catch (e) {} });
   await ctx.route("https://graph.microsoft.com/**", graph);
-  await ctx.route("https://upload.test/**", upload);
+  await ctx.route("https://pcm-my.sharepoint.com/upload/**", upload);
   const p = await ctx.newPage(); const errs = [];
   p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/404|503/.test(m.text())) errs.push(m.text()); });
   const tap = async (sel) => { const el = await p.waitForSelector(sel, { state: "visible" }); await el.tap(); };
@@ -129,7 +129,7 @@ async function upload(route) {
   fs.writeFileSync(`${OUT}/od-uploaded.zip`, f.bytes);
   ok(execSync(`unzip -t ${OUT}/od-uploaded.zip`).toString().includes("No errors") && /originals\/L1-01-360\.jpg/.test(execSync(`unzip -l ${OUT}/od-uploaded.zip`).toString()), "file in OneDrive is a valid walk file with the full-size original inside");
   ok(/^250134_M-101_2026-11-30_with-originals_walk\.zip$/.test(f.name), "named " + f.name);
-  ok((await p.textContent(".sheet")).includes("Saved") && !!(await p.$('.sheet a[href^="https://od.test/file/"]')), "done screen: “Uploaded … Open in OneDrive” link");
+  ok((await p.textContent(".sheet")).includes("Saved") && !!(await p.$('.sheet a[href^="https://pcm.sharepoint.com/od/file/"]')), "done screen: “Uploaded … Open in OneDrive” link");
   const st = await p.evaluate(async (w) => { const x = await Store.walk(w); const s = await Store.rawShots(w); return [!!x.exportedAt, !!s[0].originalBlob]; }, ids.wid);
   ok(st[0] && !st[1], "walk marked backed up; X4 original cleared from the phone afterwards");
   await tap(".sheet [data-close]");

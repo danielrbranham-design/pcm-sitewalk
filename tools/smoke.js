@@ -2,7 +2,7 @@
 // Strict: ANY page error, console error, or same-origin request that fails (404/500) fails the run.
 // usage: node smoke.js <baseUrl> <outDir>
 const { chromium } = require("playwright");
-const path = require("path"), assert = require("assert");
+const path = require("path"), fs = require("fs"), assert = require("assert");
 const [base, OUT] = [process.argv[2], process.argv[3]];
 const T = path.join(__dirname, "testset");
 let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; };
@@ -75,6 +75,22 @@ let n = 0; const ok = (c, m) => { assert(c, m); console.log("  ✓ " + m); n++; 
   // menus and dialogs on the drawing
   await tap("#moreBtn"); await p.waitForSelector(".menu-item"); await close();
   await p.goto(`${base}#/p/${pid}`); await p.waitForSelector("#editProj"); await tap("#editProj"); await p.waitForSelector("#fName"); await close();
+  // security (2.21): strict Content-Security-Policy, no eval, PDF reader works under it, only Microsoft links
+  ok(await ev(() => { const m = document.querySelector('meta[http-equiv="Content-Security-Policy"]'); return !!m && /script-src 'self';/.test(m.content) && !/unsafe-eval/.test(m.content); }), "security policy on: only the app's own scripts, no eval");
+  const blocked = await ev(async () => {
+    const v = []; const on = (e) => v.push(e.violatedDirective); document.addEventListener("securitypolicyviolation", on);
+    setTimeout("window.__evalRan = 1", 0); // string → eval: must be refused
+    const sc = document.createElement("script"); sc.textContent = "window.__inlineRan = 1"; document.body.appendChild(sc); // inline script: must be refused
+    await new Promise((r) => setTimeout(r, 300)); document.removeEventListener("securitypolicyviolation", on);
+    return { ran: !!(window.__evalRan || window.__inlineRan), v };
+  });
+  ok(!blocked.ran && blocked.v.length >= 2, `injected code can't run: eval and inline scripts refused (${blocked.v.join(", ")})`);
+  errs.length = 0; // those two refusals are logged as console errors on purpose
+  const pdfB64 = fs.readFileSync(path.join(T, "drawings.pdf")).toString("base64");
+  const pages = await ev(async (b) => { const bin = Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); const r = await ImageIO.importDrawing(new File([bin], "d.pdf", { type: "application/pdf" })); return [r.length, r[0].w, pdfjsLib.version]; }, pdfB64);
+  ok(pages[0] >= 1 && pages[1] > 500 && /^6\./.test(pages[2]), `PDF drawing reads under the policy with PDF.js ${pages[2]} (${pages[0]} pages)`);
+  ok(await ev(() => !MS.safeUrl("javascript:alert(1)") && !MS.safeUrl("https://evil.example/x") && !MS.safeUrl("http://pcm.sharepoint.com/x") && !!MS.safeUrl("https://pcm.sharepoint.com/sites/Jobs") && !!MS.safeUrl("https://pcm-my.sharepoint.com/personal/x")), "only https Microsoft addresses can become OneDrive links");
+  clean("security policy, PDF reader, link check");
   // offline: the app still opens
   await ctx.setOffline(true); await p.reload(); await p.waitForSelector("#editProj", { timeout: 15000 }); await ctx.setOffline(false);
   ok(true, "opens offline");
